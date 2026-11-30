@@ -160,3 +160,43 @@ needs installing. Hugging Face and PyPI are reachable from the platform.
 - **Universe:** common shares and ADRs only. ETFs such as USO, SPY or IEF are the most-tagged
   "tickers" in the feed and must be excluded. There is one share class per company (GOOG kept,
   GOOGL dropped).
+
+
+## Perso (à conserver, ne pas toucher)
+
+### Point de situation à la fin du setup de préparation des données
+
+The data pipeline and the EDA report are both done. The repo is now one git repo kept in sync between your Mac and the MaQI platform, and everything is pushed: the Mac, the forge and ~/maqi-teanet on the platform are all at commit cf16a76.
+
+Where it runs. The MaQI policy says licensed data must not leave the platform, and the platform's data keys only work from your server. So all data code runs in your JupyterLab (stu-stargazer), and I drove it from Chrome. The Mac holds code and aggregate results only. Derived tables are cached privately in ~/.cache/teanet on the platform, never in git.
+
+Data access (the src/teanews package):
+- News: 2.45M MT Newswires stories from 2016-01 to 2026-11-20. The clean MaQI delivery only starts in July 2026, so I also parse the raw North-America archive, which goes back to 2016. A full rebuild takes about 8 minutes.
+- Prices: Compustat daily prices. The documented reader took over 10 minutes for 400 tickers, so I switched to a faster one (55 s).
+- Universe: the 100 US stocks or ADRs (foreign shares listed in the US) with the most stock-specific news.
+- Panel: 273k stock-days, of which 190,840 get the paper's up/down label.
+- No look-ahead: each story only counts towards predictions made after the first market close that follows it.
+
+Data problems found and handled:
+- My first universe was about 35% ETFs (SPY, USO, XLF…), because the feed tags them on market summaries. It is now limited to ordinary shares and ADRs, like the paper's stock set.
+- The clean news delivery has no stories from 2 to 26 October 2026. Those days are flagged, so they aren't read as "no news".
+- META is excluded: its news is under FB until 2022 while the price data uses META throughout.
+- Returns are split-adjusted but don't include dividends. This is noted as a limitation.
+
+EDA report: reports/eda_report.html, interactive and aggregates only. Main findings:
+- With the paper's ±0.5% thresholds, 30% of stock-days are dropped (paper: 39%) and labels are balanced (51.6% up). The share dropped swings between 22% and 44% depending on how volatile the year is.
+- 64% of stories come out outside trading hours. Grouping news by calendar day, as the paper does, would mix in news released after the close.
+- 87% of samples have at least one story in the 5-day window. Headlines are short (median 12 words), so the paper's 40-word cap never applies.
+- News predicts the size of next-day moves (1.2% → 1.9% average absolute move as story count grows), not their direction. A simple positive/negative word count has no next-day signal, so expect a hard prediction task.
+- Analyst upgrades and downgrades move the stock about ±2%, but half of that move happens the day before the story.
+
+Docs: README.md covers the licence rules, the Mac ⇄ platform workflow and how to run everything. RESEARCH_PROCESS.md is the hand-over file: paper summary, data facts, findings, decisions with reasons, next steps and risks.
+
+How the sync works:
+- Your edits: commit and push on the Mac, then run git pull in ~/maqi-teanet.
+- Outputs: commit and push from the platform, then pull on the Mac.
+- Platform snapshots: I found the platform automatically commits every ~/maqi-* folder about every 10 minutes. The folder is configured so git pull copes with those commits, and they're harmless.
+- Models: they stay on the platform by default (models/ isn't tracked by git).
+- Commits: I pushed three commits straight to main, since it's the only branch and the sync target.
+
+Your decision next: which modelling choice to change for the course requirement. My first choice is the lag window, 5 → 10 or 20 days, because it directly tests the paper's main claim. Another good option is thresholds scaled to volatility, given how much the dropped share moves between years.
