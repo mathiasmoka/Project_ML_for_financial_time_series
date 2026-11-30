@@ -164,7 +164,7 @@ needs installing. Hugging Face and PyPI are reachable from the platform.
 
 ## Perso (à conserver, ne pas toucher)
 
-### Point de situation à la fin du setup de préparation des données
+### Point de situation à la fin du setup de préparation des données :
 
 The data pipeline and the EDA report are both done. The repo is now one git repo kept in sync between your Mac and the MaQI platform, and everything is pushed: the Mac, the forge and ~/maqi-teanet on the platform are all at commit cf16a76.
 
