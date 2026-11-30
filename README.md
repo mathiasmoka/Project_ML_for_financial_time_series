@@ -200,3 +200,26 @@ How the sync works:
 - Commits: I pushed three commits straight to main, since it's the only branch and the sync target.
 
 Your decision next: which modelling choice to change for the course requirement. My first choice is the lag window, 5 → 10 or 20 days, because it directly tests the paper's main claim. Another good option is thresholds scaled to volatility, given how much the dropped share moves between years.
+
+
+## Infos pour utiliser le répo (ne pas modifier ceci):
+
+**Configuration initiale**
+
+Pas de mot de passe à connaître : l'accès au compte passe par le portail. Pour cloner depuis VS Code, il suffit de créer un jeton :
+
+1. Se connecter au portail, puis ouvrir [https://git.maqi.ai.msct.fr/user/settings/applications](https://git.maqi.ai.msct.fr/user/settings/applications)
+2. Cliquer sur « Generate new token » : saisir un nom (ex. vscode-laptop), sélectionner la permission *repository : Read and write*, puis générer.
+3. Copier le jeton immédiatement (il ne s’affiche qu’une seule fois).
+4. Dans VS Code : renseigner l'identifiant `mathias.pisch` et utiliser le jeton comme mot de passe.
+
+Il est possible de le supprimer sur la même page une fois qu'il n'est plus nécessaire. L'arrêt du serveur est normal : il s'éteint après 30 minutes sans connexion, et l'option « Start it from the portal » permet de le relancer.
+
+---
+
+**Utilisation au quotidien**
+
+Une fois configuré, le dépôt fonctionne comme un dépôt Git classique (les données restant sur la plateforme MAQI, le code peut être édité en local mais doit être exécuté sur la plateforme) :
+
+* **Du local vers la plateforme :** effectuer un `git push` en local, puis exécuter `git pull` sur la plateforme MAQI pour récupérer les modifications.
+* **De la plateforme vers le local :** la plateforme MAQI effectue un `git push` automatiquement toutes les 10 minutes (un push manuel reste également possible sans conflit). Pour récupérer ces modifications en local, il suffit d'exécuter `git pull`.
