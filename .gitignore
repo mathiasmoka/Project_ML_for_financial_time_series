@@ -1,0 +1,22 @@
+# Licensed data must never enter git (MaQI usage policy): caches, extracts, parquet, raw XML.
+data/
+cache/
+*.parquet
+*.feather
+*.pkl
+*.xml
+*.zip
+.env
+.maqi/
+
+# Python / notebooks
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.venv/
+.DS_Store
+
+# Platform run artefacts
+*.log
+# Trained models stay on the platform; copy selected ones explicitly (see README)
+models/
