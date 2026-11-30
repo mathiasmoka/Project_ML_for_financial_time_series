@@ -307,6 +307,11 @@ past moves. Baselines must be strong (price-only and text-ablated), and MCC must
 - **Export rule** (teachers, as reported by Mathias on 2026-11-30): everything except raw data
   may leave the platform, including code, trained models and figures. Models stay on the platform
   by default (`models/` is gitignored); copy selected ones to the Mac for storage only.
+- **Platform auto-snapshots.** The platform commits every `~/maqi-*` folder to its local git repo
+  about every 10 min ("snapshot YYYY-MM-DD HH:MM UTC" commits on `main`). `~/maqi-teanet` is
+  configured with `pull.rebase=true` and `rebase.autoStash=true`, so `git pull` replays those
+  snapshot commits on top of the forge. If a snapshot commit is pushed, it is harmless noise.
+  Do not rename the folder: `~/maqi-*/src` is what puts `teanews` on `PYTHONPATH`.
 - An AI agent working from the laptop can drive the platform through Claude in Chrome: open the
   JupyterLab tab, start a kernel, and run code. Rules for agents:
   - **print aggregates only** (shapes, counts, means), never rows of headlines or prices;
