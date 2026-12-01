@@ -33,6 +33,9 @@ ap.add_argument("--stocknet-protocol", action="store_true",
                 help="StockNet DataPipe protocol: variable length T (trading days in [td-4, td]), only "
                      "samples with tweets on every day, sign auxiliary labels, message vector at the stock "
                      "symbol, input dropout 0.3")
+ap.add_argument("--all-samples", action="store_true",
+                help="with --stocknet-protocol: keep every labelled sample (TEANet's 26,614 targets) instead "
+                     "of StockNet DataPipe's 'tweets on every day' filter")
 ap.add_argument("--dataset", default="mtn", choices=experiment.DATASET_CHOICES,
                 help="mtn = MT Newswires (default); bigdata22 / acl18 / cikm18 = public tweet benchmarks")
 ap.add_argument("--tweet-rule", default="calendar", choices=["calendar", "strict", "paper", "stocknet"],
@@ -52,10 +55,10 @@ if a.decay_steps != 100 and not a.name:
 ns = experiment.tag(a.dataset, a.tweet_rule)
 samples = experiment.load_samples(ds=a.dataset, tweet_rule=a.tweet_rule)
 md = experiment.load_model_data(a.text_field, ds=a.dataset, tweet_rule=a.tweet_rule, glove=a.glove)
-sn = dict(variable_length=True, require_eligible=True, aux_labels="sign", msg_pool="target", input_dropout=0.3) \
-    if a.stocknet_protocol else {}
+sn = dict(variable_length=True, require_eligible=not a.all_samples, aux_labels="sign", msg_pool="target",
+          input_dropout=0.3) if a.stocknet_protocol else {}
 if a.stocknet_protocol and not a.name:
-    name += "_snproto"
+    name += "_teanetproto" if a.all_samples else "_snproto"
 for seed in a.seeds:
     t0 = time.time()
     cfg = TR.TrainConfig(seed=seed, use_text=not a.no_text, use_price=not a.no_price, max_epochs=a.max_epochs,
