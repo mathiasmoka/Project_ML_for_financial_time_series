@@ -185,7 +185,12 @@ Diagnostic :
 - **Contrôle avec anticipation.** Avec les titres du jour même, la MCC de test vaut
   0,041 [0,029 ; 0,054]. La chaîne de traitement du texte capte donc un signal quand il existe, à
   un niveau comparable à celui d'un simple lexique (MCC 0,040 en validation).
-- **En cours.** `--decay-steps 600` reproduit la décroissance **par époque** de l'article (environ
-  625 pas par époque chez eux). Si cette lecture améliore le modèle, elle deviendra notre
-  configuration de référence, comme adaptation documentée, distincte de l'extension demandée par
-  le cours.
+- **Diagnostic du taux d'apprentissage.** `--decay-steps 600` reproduit la décroissance **par
+  époque** de l'article (environ 625 pas par époque chez eux). Résultats sur le test :
+  - avec anticipation, il améliore nettement l'apprentissage : MCC 0,041 → 0,059, AUC 0,529 → 0,544 ;
+  - sur la vraie tâche du lendemain, TEANet s'ajuste mieux au train (perte 0,891) mais ne
+    généralise pas : MCC de test −0,008 [−0,018 ; 0,002], AUC 0,493.
+- **Conclusion.** Le résultat proche du hasard n'est pas un défaut d'implémentation. Le sens du
+  mouvement du lendemain n'est pas prévisible, à ce niveau, à partir des titres MT Newswires et des
+  prix passés. La configuration de l'article reste notre référence « même modèle » ; le réglage
+  `decay600` est conservé comme diagnostic.

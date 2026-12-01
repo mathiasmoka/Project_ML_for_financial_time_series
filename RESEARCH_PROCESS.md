@@ -315,10 +315,27 @@ Test set, 2024-01 → 2026-11-13, 49,975 labelled samples. Full tables:
   - next-day direction from newswires is genuinely hard (EDA: no lagged-tone signal);
   - the paper's training schedule, applied as written, under-trains on a dataset 6 times larger.
 
-**Running now (diagnostics, not yet the "extension").** `--decay-steps 600` gives the same decay
-*per epoch* as the paper. It is run on TEANet (`teanet_decay600`) and on the sanity check
-(`SANITY_same_day_text_decay600`). If both improve, the per-epoch reading of the schedule should
-become our reference configuration, documented as an adaptation in MODELE.md.
+**Learning-rate diagnostic (done 2026-12-01).** `--decay-steps 600` gives the same decay *per
+epoch* as the paper. Test set, 1 seed:
+
+| Run | Accuracy | MCC [95 % CI] | AUC | Sharpe |
+|---|---|---|---|---|
+| TEANet, per-epoch schedule (`teanet_decay600`) | 50.00 % | −0.008 [−0.018; 0.002] | 0.493 | −0.59 |
+| *Sanity check, paper schedule* | *52.55 %* | *0.041 [0.029; 0.054]* | *0.529* | *0.83* |
+| *Sanity check, per-epoch schedule* | *51.47 %* | *0.059 [0.047; 0.072]* | *0.544* | *0.59* |
+
+- **The schedule was a real handicap for learning.** With look-ahead text, the slower decay
+  raises test MCC from 0.041 to 0.059 and AUC from 0.529 to 0.544.
+- **It does not create a next-day signal.** With the slower decay, TEANet fits the training set
+  much better (loss 0.942 → 0.891 against 0.934), but validation and test MCC stay at 0 or below.
+  The model memorises 2016–2022 noise that does not carry over.
+- **Conclusion for the replication.** TEANet's near-chance result is not an implementation
+  artefact. Next-day direction is not predictable from MT Newswires headlines and lagged prices at
+  the level the paper reports on StockNet tweets. The paper configuration stays our reference
+  "same model". The decay-600 runs are kept as a documented diagnostic.
+- **Calibration.** Models are skewed: they predict "up" 63–100 % of the time, while the sanity
+  run with decay 600 predicts it only 20 % of the time. AUC is the cleaner ranking measure here,
+  and the 0.5 threshold matters for accuracy.
 
 **Next.**
 1. Paper's ablations, flags already in place: `--no-text` (W/O text) and `--no-price` (W/O price).
