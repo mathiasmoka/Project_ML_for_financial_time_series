@@ -248,6 +248,8 @@ past moves. Baselines must be strong (price-only and text-ablated), and MCC must
 | 2026-12-01 | Loss: StockNet's objective-level auxiliary loss, CE(target) + 0.5 · Σ v_t CE(aux_t), with unlabelled auxiliary days masked. | The paper does not state its loss; TEANet follows StockNet's auxiliary strategy. |
 | 2026-12-01 | At most 8 epochs; keep the best validation MCC, patience 3. GloVe frozen. Gradient clipping at 5. Message vector = masked mean over words. One encoder layer, FFN 200, dropout 0.1, LSTM and attention size 100. | None of these is given in the paper. Values follow StockNet and Transformer conventions; see `MODELE.md`. |
 | 2026-12-01 | 3 seeds per neural model; report mean ± sd. | DL results on noisy targets vary with the seed. |
+| 2026-12-01 | Add a look-ahead **sanity check** (same-day text, runs named `SANITY_*`, reported separately). | It separates "no signal in the data" from "the pipeline cannot learn". |
+| 2026-12-01 | `.gitignore`: `/models/`, anchored to the root. | The previous `models/` rule also hid `reports/models/`. |
 
 ## 7. Modelling: status and next steps
 
@@ -280,7 +282,43 @@ open and what we chose, and where we adapt.
    As the EDA suggested, there is no directional signal in prices.
 5. **TEANet** (`teanet/model.py`, `teanet/train.py`). The paper's architecture and optimiser
    settings, with the StockNet auxiliary loss (α = 0.5) and early stopping on validation MCC:
-   131k trainable parameters, about 4–6 min per epoch on CPU. Results: see §5b once filled in.
+   131k trainable parameters, about 6 min per epoch on CPU (3 runs in parallel on 16 vCPU).
+   Results are in §7b.
+
+### 7b. First results: TEANet, paper configuration (2026-12-01)
+
+Test set, 2024-01 → 2026-11-13, 49,975 labelled samples. Full tables:
+`reports/models/comparison_{test,validation}.md`.
+
+| Model | Accuracy | MCC (95 % CI, date bootstrap) | AUC | Trading Sharpe (paper's rule) |
+|---|---|---|---|---|
+| Majority (= always long) | 51.53 % | 0 | 0.500 | 0.30 |
+| Logistic regression on prices | 51.03 % | 0.003 [−0.017; 0.021] | 0.505 | 0.19 |
+| **TEANet, 3 seeds** | **51.21 ± 0.28 %** | **0.006 ± 0.003**; seed 0 CI [−0.011; 0.016] | 0.503 | 0.32 – 0.63 |
+| *Sanity check: same-day text (look-ahead, not a model)* | *52.55 %* | *0.041 [0.029; 0.054]* | *0.529* | *0.83* |
+| Paper, StockNet dataset (tweets, 2014–15) | 65.16 % | 0.364 | – | – |
+
+**Reading.**
+- **TEANet does not beat the majority class.** Its MCC is not distinguishable from 0, and its
+  trading result matches "always long". Seed 2 collapsed to predicting "up" for 99.9 % of samples;
+  the other seeds predict "up" 70–87 % of the time.
+- **It barely fits even the training set.** Training loss only goes from 0.943 to 0.934. On a 17k
+  subsample: train accuracy 51.5 %, MCC 0.02. Validation MCC: −0.009 / −0.005 / +0.001.
+- **Learning-rate schedule.** The paper's decay (×0.96 every 100 steps) was sized for about 625
+  steps per epoch. We have 3,800, so the rate is divided by about 5 per epoch and is below 1e-5
+  after 3 epochs. Learning effectively stops after 2 epochs.
+- **The text pipeline works, but under-learns.** Given same-day news (deliberate look-ahead),
+  TEANet reaches test MCC 0.041 [0.029; 0.054], significantly above 0. It reaches 0.079 on train
+  but only 0.018 on validation. A 150-word lexicon rule on the same same-day headlines gets
+  validation MCC 0.040 (0.137 on days with non-zero tone).
+- **Interpretation so far.** Two effects add up:
+  - next-day direction from newswires is genuinely hard (EDA: no lagged-tone signal);
+  - the paper's training schedule, applied as written, under-trains on a dataset 6 times larger.
+
+**Running now (diagnostics, not yet the "extension").** `--decay-steps 600` gives the same decay
+*per epoch* as the paper. It is run on TEANet (`teanet_decay600`) and on the sanity check
+(`SANITY_same_day_text_decay600`). If both improve, the per-epoch reading of the schedule should
+become our reference configuration, documented as an adaptation in MODELE.md.
 
 **Next.**
 1. Paper's ablations, flags already in place: `--no-text` (W/O text) and `--no-price` (W/O price).

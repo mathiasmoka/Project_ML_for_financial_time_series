@@ -163,3 +163,29 @@ python scripts/evaluate_models.py --split validation
 5. Les **points non précisés** de l'article (perte, époques, pooling, tailles cachées) sont fixés
    par les conventions de StockNet, le modèle dont TEANet dérive. Ils sont regroupés dans
    `TrainConfig` pour pouvoir les faire varier.
+
+---
+
+## 7. Premiers résultats et diagnostic (2026-12-01)
+
+Configuration de l'article, 3 graines, sur le jeu de test (2024 → novembre 2026) :
+- **exactitude 51,21 ± 0,28 %** ;
+- **MCC 0,006 ± 0,003**, dont l'intervalle de confiance contient 0 ;
+- AUC 0,503 ;
+- trading équivalent à « toujours acheteur ».
+
+C'est le niveau de la classe majoritaire (51,53 %, MCC 0) et de la régression logistique sur les
+prix (MCC 0,003). L'article rapporte 65,16 % et une MCC de 0,364 sur StockNet.
+
+Diagnostic :
+- **Sous-apprentissage.** Le modèle s'ajuste à peine au train : la perte passe de 0,943 à 0,934,
+  avec une MCC de 0,02 sur le train. Le taux d'apprentissage de l'article (×0,96 tous les 100 pas)
+  est divisé par environ 5 à chaque époque sur nos 3 800 pas par époque ; il passe sous 1e-5 après
+  3 époques.
+- **Contrôle avec anticipation.** Avec les titres du jour même, la MCC de test vaut
+  0,041 [0,029 ; 0,054]. La chaîne de traitement du texte capte donc un signal quand il existe, à
+  un niveau comparable à celui d'un simple lexique (MCC 0,040 en validation).
+- **En cours.** `--decay-steps 600` reproduit la décroissance **par époque** de l'article (environ
+  625 pas par époque chez eux). Si cette lecture améliore le modèle, elle deviendra notre
+  configuration de référence, comme adaptation documentée, distincte de l'extension demandée par
+  le cours.
