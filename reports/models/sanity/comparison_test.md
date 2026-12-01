@@ -4,4 +4,5 @@ Accuracy and MCC on labelled samples (paper's protocol); mean (sd) over seeds. A
 
 | model | runs | accuracy | accuracy_sd | mcc | mcc_sd | auc | all_days_accuracy | trading_ann_return | trading_sharpe | mcc_ci95_first_run |
 |---|---|---|---|---|---|---|---|---|---|---|
+| SANITY_same_day_text_decay600 | 1 | 51.47 | 0.00 | 0.0594 | 0.0000 | 0.5441 | 50.83 | 3.0 % | 0.5949 | [0.047, 0.072] |
 | SANITY_same_day_text | 1 | 52.55 | 0.00 | 0.0410 | 0.0000 | 0.5294 | 52.17 | 5.7 % | 0.8290 | [0.029, 0.054] |

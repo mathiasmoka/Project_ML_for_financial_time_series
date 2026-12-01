@@ -4,6 +4,7 @@ Accuracy and MCC on labelled samples (paper's protocol); mean (sd) over seeds. A
 
 | model | runs | accuracy | accuracy_sd | mcc | mcc_sd | auc | all_days_accuracy | trading_ann_return | trading_sharpe | mcc_ci95_first_run |
 |---|---|---|---|---|---|---|---|---|---|---|
+| teanet_decay600 | 1 | 50.82 | 0.00 | 0.0084 | 0.0000 | 0.5011 | 50.80 | 4.8 % | 1.2958 | [-0.009, 0.025] |
 | majority | 1 | 52.11 | 0.00 | 0.0000 | 0.0000 | 0.5000 | 52.19 | 15.5 % | 1.5436 | [0.000, 0.000] |
 | teanet | 3 | 51.58 | 0.41 | -0.0043 | 0.0042 | 0.4929 | 51.55 | 12.5 % | 1.4333 | [-0.027, 0.008] |
 | logistic_price | 1 | 50.23 | 0.00 | -0.0292 | 0.0000 | 0.4899 | 50.82 | 4.7 % | 0.6038 | [-0.063, 0.007] |
