@@ -1,5 +1,4 @@
-*.html linguist-documentation
-
-# exclure des dossiers entiers (ex. templates, pages statiques, build)
-reports/** linguist-documentation
 reports/*.html linguist-generated
+
+reports/*.json linguist-generated
+reports/models/** linguist-generated
