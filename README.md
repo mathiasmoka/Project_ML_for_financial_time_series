@@ -73,6 +73,7 @@ Figures are in `reports/eda_report.html`.
 ```
 README.md                  this file
 RESEARCH_PROCESS.md        research log: context, decisions, findings, next steps (keep it updated)
+MODELE.md                  TEANet implementation choices: paper / unspecified / adapted (in French)
 docs/                      paper, course instructions, MaQI news-access examples (mtn_research, notebooks)
 src/teanews/               Python package (importable on the platform from ~/maqi-teanet/src)
   config.py                constants: sources, sample, the paper's thresholds and lag, cache location
@@ -84,12 +85,26 @@ src/teanews/               Python package (importable on the platform from ~/maq
   eda/stats.py             aggregate-only EDA computations
   eda/report.py            self-contained interactive HTML report (Plotly)
   eda/notes.py             narrative text of the report
+  splits.py                sample index (stock, target day) and chronological train/validation/test split
+  evaluation.py            common evaluation: accuracy, MCC (+ bootstrap CI), breakdowns, trading simulation
+  baselines.py             reference models: majority class, logistic regression on lagged prices
+  experiment.py            cached loaders shared by the modelling scripts
+  teanet/vocab.py          tokenisation, target-ticker marking, GloVe-50 (Hugging Face mirror)
+  teanet/data.py           model-ready arrays (prices, labels, messages per stock-day) and batches
+  teanet/model.py          TEANet in PyTorch and its auxiliary loss
+  teanet/train.py          training (paper's optimiser settings, early stopping on validation MCC)
 scripts/
   build_data.py            build or refresh every cached table (on the platform)
   run_eda.py               compute the aggregates and render reports/eda_report.html and eda_stats.json
+  make_splits.py           sample index, split and model data (tokens, vocabulary)
+  run_baselines.py         predictions of the reference models
+  train_teanet.py          train TEANet (--seeds, --no-text, --no-price) and store its predictions
+  evaluate_models.py       compare every stored model on the validation or test split
 reports/
   eda_report.html          exploratory data analysis (aggregates only)
   eda_stats.json           the aggregates behind the report
+  models/                  split summary, training curves, comparison tables (aggregates only)
+models/                    trained weights (platform only, gitignored)
 ```
 
 ## Workflow: one repo, synchronised between the Mac and the MaQI platform
@@ -136,7 +151,14 @@ reports/
    from teanews import dataset
    d = dataset.build_all()          # reads the cache: d.universe, d.calendar, d.messages, d.panel
    ```
-4. **Purge the cache** at the end of the project: `python scripts/build_data.py --purge`.
+4. **Models** (choices in `MODELE.md`):
+   ```bash
+   python scripts/make_splits.py                  # samples, split, tokens + GloVe vocabulary (~1 min)
+   python scripts/run_baselines.py                # majority, logistic on prices
+   python scripts/train_teanet.py --seeds 0 --threads 5   # ~4-5 min per epoch on CPU; run seeds in parallel
+   python scripts/evaluate_models.py              # -> reports/models/comparison_test.md
+   ```
+5. **Purge the cache** at the end of the project: `python scripts/build_data.py --purge`.
 
 The platform environment (`env_stu_stargazer`, Python 3.12) already has pandas, pyarrow, s3fs,
 polars, maqi_data, torch 2.14 (CPU), transformers, scikit-learn, statsmodels and plotly. Nothing

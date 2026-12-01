@@ -119,16 +119,22 @@ def sample_positions(md: ModelData, samples: pd.DataFrame) -> tuple[np.ndarray, 
     return s_pos[samples["ticker"]].to_numpy(), j_pos[samples["date"]].to_numpy()
 
 
-def make_batch(md: ModelData, s: np.ndarray, j: np.ndarray, T: int = C.LAG_DAYS, with_text: bool = True) -> dict:
-    """Numpy batch for B samples (stock s[b], target session j[b])."""
+def make_batch(md: ModelData, s: np.ndarray, j: np.ndarray, T: int = C.LAG_DAYS, with_text: bool = True,
+               text_offset: int = 0) -> dict:
+    """Numpy batch for B samples (stock s[b], target session j[b]).
+
+    ``text_offset=1`` is a deliberate LOOK-AHEAD diagnostic only: each position then reads the news
+    slot of the very session whose movement it predicts (same-day news), to check that the text
+    pipeline can extract signal at all. Never use it for a reported model."""
     B = len(s)
     pos = j[:, None] - T + np.arange(1, T + 1)[None, :]      # movement sessions of positions 1..T
     info = pos - 1                                           # information sessions
     batch = {"price": md.price[s[:, None], info],            # [B, T, 3]
              "labels": md.label[s[:, None], pos]}            # [B, T]  (last = target)
     if with_text:
-        cnt = md.day_count[s[:, None], info].astype(np.int64)  # [B, T]
-        start = md.day_start[s[:, None], info]
+        tinfo = info + text_offset
+        cnt = md.day_count[s[:, None], tinfo].astype(np.int64)  # [B, T]
+        start = md.day_start[s[:, None], tinfo]
         K = max(int(cnt.max()), 1)
         bb, tt = np.nonzero(cnt)
         rep = cnt[bb, tt]

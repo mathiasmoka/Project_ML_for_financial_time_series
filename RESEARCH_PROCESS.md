@@ -241,47 +241,59 @@ past moves. Baselines must be strong (price-only and text-ablated), and MCC must
 | 2026-11-30 | Universe restricted to common shares and ADRs (TPCI 0/F) and ranked by **focused** news days (≤ 3 tickers per story); one class per company. | The first version was 35 % ETFs (SPY, USO, XLF…) and favoured Indian ADRs that appear in multi-ticker wraps. StockNet has stocks and ADRs, no ETFs. |
 | 2026-11-30 | Flag the 2026-10-02 → 2026-10-26 clean-feed hole (`news_missing`, `gap_in_lag`) and exclude it from news statistics. | A missing period is not "no news". |
 | 2026-11-30 | Prices read with `maqi.spglobal.scan` (Polars) instead of `maqi.read`. | 55 s against more than 10 min for 400 tickers. |
+| 2026-12-01 | Split by target date: train 2016–2022, validation 2023, test 2024 → 2026-11-13. No embargo. | Same principle as the paper. Targets are one day ahead, so a window reaching into the previous split only uses past information. |
+| 2026-12-01 | Keep samples without text (13 %): the day's text vector is zero. Report metrics with and without text. | The paper does not drop them (it notes that quality falls without text). Dropping them would select on news activity. |
+| 2026-12-01 | Trading simulation on **all** samples; accuracy and MCC on labelled samples only. | The ±0.5 % dead band is unknown at prediction time, so trading only labelled days would be look-ahead. |
+| 2026-12-01 | Bootstrap CIs resample **dates**, not stock-days. | Stocks are correlated on a given day. |
+| 2026-12-01 | Loss: StockNet's objective-level auxiliary loss, CE(target) + 0.5 · Σ v_t CE(aux_t), with unlabelled auxiliary days masked. | The paper does not state its loss; TEANet follows StockNet's auxiliary strategy. |
+| 2026-12-01 | At most 8 epochs; keep the best validation MCC, patience 3. GloVe frozen. Gradient clipping at 5. Message vector = masked mean over words. One encoder layer, FFN 200, dropout 0.1, LSTM and attention size 100. | None of these is given in the paper. Values follow StockNet and Transformer conventions; see `MODELE.md`. |
+| 2026-12-01 | 3 seeds per neural model; report mean ± sd. | DL results on noisy targets vary with the seed. |
 
-## 7. Next steps: modelling plan
+## 7. Modelling: status and next steps
 
-1. **Sample tensors** (`src/teanews/samples.py`, still to write). For each labelled `(ticker, td)`:
-   - 5 lag slots × up to 30 messages × 40 tokens (headline; optionally the headline plus the body
-     lead);
-   - 5 × 3 price features;
-   - auxiliary labels for the lag days.
+All implementation choices are recorded in **`MODELE.md`**: what the paper fixes, what it leaves
+open and what we chose, and where we adapt.
 
-   Decide how to handle samples with **no text in the window**: 14 % of labelled samples. Options:
-   drop them, as StockNet does, or keep them with an empty-message mask. Drop the samples flagged
-   `gap_in_lag`. Mark the target ticker in the text: the paper replaces positional encoding with
-   a marked stock position. Consider excluding wraps with 6 or more tickers (23.5 % of messages),
-   or capping them. Inputs are available in the cache: `research/messages.parquet` (headline,
-   body lead, slot, `n_tickers`) and `research/panel.parquet` (labels, `pa_close`, `pa_high`,
-   `pa_low`).
-2. **Embeddings.** GloVe-50 as in the paper. The platform reaches Hugging Face and PyPI but not
-   nlp.stanford.edu, so use a Hugging Face mirror such as `fse/glove-wiki-gigaword-50` or
-   `stanfordnlp/glove`. Keep embeddings and models on the platform.
-3. **TEANet in PyTorch.** torch 2.14 (CPU) is installed on the platform. Use the hyperparameters
-   from §2 and train on CPU. Size estimate: about 100 stocks × about 2,700 sessions × 60 % kept,
-   so about 150 k samples. This is feasible on CPU with small d_model.
-4. **Baselines.**
-   - Majority class.
-   - Logistic regression on lagged price features.
-   - LSTM on prices only.
-   - TEANet without text (ablation).
-   - TEANet without the auxiliary targets.
+**Done (2026-12-01).**
+1. **Split and sample index** (`splits.py`, `scripts/make_splits.py`). A sample is a (stock,
+   target day) pair with 5 valid lag sessions, excluding samples whose window touches the October
+   2026 feed hole. Samples without text are kept.
 
-   Report accuracy and MCC on the test split, plus a simple long/short trading simulation as in
-   the paper.
-5. **Key modelling choice to modify (requirement b).** Candidates, ordered by our preference:
+   | Split | Period | All samples | Labelled | Up share | With text |
+   |---|---|---|---|---|---|
+   | train | 2016-01 → 2022-12 | 175,600 | 121,509 | 51.5 % | 86 % |
+   | validation | 2023 | 25,000 | 17,299 | 52.1 % | 83 % |
+   | test | 2024-01 → 2026-11-13 | 69,850 | 49,975 | 51.5 % | 89 % |
+2. **Evaluation protocol** (`evaluation.py`, `scripts/evaluate_models.py`).
+   - Accuracy and MCC on labelled samples, with a bootstrap CI that resamples dates.
+   - Secondary diagnostics: AUC, results by year and by text availability, and all-days
+     directional accuracy.
+   - The paper's trading rule, run on *all* samples.
+   - Neural models are run with 3 seeds and reported as mean ± sd.
+3. **Model data** (`teanet/vocab.py`, `teanet/data.py`). Headlines are tokenised with the target
+   ticker marked as `<tgt>`. Inputs: 335,642 messages, mean 12.9 tokens. Vocabulary: GloVe 6B-50d
+   from the Hugging Face mirror `stanfordnlp/glove`, 32,988 words, covering **97.6 % of tokens**.
+4. **Baselines** (`baselines.py`). Test results:
+   - majority class: accuracy 51.53 %, MCC 0;
+   - logistic regression on lagged prices: accuracy 51.03 %, MCC 0.003, CI [−0.017, 0.021].
+
+   As the EDA suggested, there is no directional signal in prices.
+5. **TEANet** (`teanet/model.py`, `teanet/train.py`). The paper's architecture and optimiser
+   settings, with the StockNet auxiliary loss (α = 0.5) and early stopping on validation MCC:
+   131k trainable parameters, about 4–6 min per epoch on CPU. Results: see §5b once filled in.
+
+**Next.**
+1. Paper's ablations, flags already in place: `--no-text` (W/O text) and `--no-price` (W/O price).
+2. **Key modelling choice to modify (requirement b).** Candidates, ordered by our preference:
    - **Lag window length:** 5 → 10 or 20 sessions. The paper's central claim is that a short
-     window solves temporal dependence, and this tests it directly.
-   - **Cost function:** cross-entropy → class-weighted or focal loss, or keep the "dropped"
-     samples with a 3-class or regression target.
-   - **Label thresholds:** volatility-scaled thresholds instead of the fixed ±0.5 %. Fixed
-     thresholds behave differently in calm and turbulent years (see the EDA).
-   - **Text encoder:** GloVe + Transformer → frozen FinBERT sentence embeddings, with the
-     downstream attention and LSTM kept.
-6. Write the report and slides. Discuss the paper's claims against our evidence.
+     window solves temporal dependence, and this tests it directly. The paper's own lag 7 / 10
+     ablation uses calendar days.
+   - **Label thresholds:** volatility-scaled thresholds instead of the fixed ±0.5 %. The dropped
+     share swings from 22 % to 44 % with the regime.
+   - **Cost function:** class-weighted or focal loss, or a target that keeps the dead-band days.
+   - **Text encoder:** frozen FinBERT sentence embeddings in place of GloVe and the Transformer
+     encoder.
+3. Write the report and slides. Discuss the paper's claims against our evidence.
 
 ## 8. Open questions and risks
 

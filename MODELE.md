@@ -79,6 +79,16 @@ Les ablations de l'article sont prévues par des options de `scripts/train_teane
 - `--no-text` : TEANet (W/O text) ;
 - `--no-price` : TEANet (W/O price).
 
+**Contrôle de cohérence (diagnostic, avec anticipation volontaire).**
+`--sanity-same-day-text` donne à chaque position les news du slot de la séance **dont elle
+prédit le mouvement**, et non celles de la veille. Ce n'est pas un modèle, car il regarde le futur.
+Il vérifie seulement que la chaîne de traitement du texte sait extraire un signal : l'EDA montre
+que la tonalité des titres du jour est fortement liée au mouvement du jour.
+
+Si TEANet est proche du hasard mais que ce contrôle donne de bons scores, c'est la tâche qui est
+difficile, pas l'implémentation qui est défaillante. Ces runs sont nommés `SANITY_*` et rapportés
+à part, dans `reports/models/sanity/`.
+
 ---
 
 ## 3. Architecture (`teanet/model.py`)

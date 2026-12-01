@@ -47,6 +47,7 @@ class TrainConfig:
     train_embeddings: bool = False
     threads: int = 8
     eval_batch_size: int = 256
+    text_offset: int = 0          # 1 = same-day text: look-ahead sanity check only (see data.make_batch)
 
 
 def set_seed(seed: int) -> None:
@@ -55,12 +56,13 @@ def set_seed(seed: int) -> None:
     torch.manual_seed(seed)
 
 
-def predict(model: TEANet, md: D.ModelData, s: np.ndarray, j: np.ndarray, bs: int = 256) -> np.ndarray:
+def predict(model: TEANet, md: D.ModelData, s: np.ndarray, j: np.ndarray, bs: int = 256,
+            text_offset: int = 0) -> np.ndarray:
     model.eval()
     out = np.empty(len(s), dtype=np.float32)
     with torch.no_grad():
         for a in range(0, len(s), bs):
-            b = D.make_batch(md, s[a:a + bs], j[a:a + bs], with_text=model.use_text)
+            b = D.make_batch(md, s[a:a + bs], j[a:a + bs], with_text=model.use_text, text_offset=text_offset)
             logits = model(to_torch(b))["logits"]
             out[a:a + bs] = torch.softmax(logits, -1)[:, 1].numpy()
     return out
@@ -97,7 +99,7 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
         t0, order, losses = time.time(), rng.permutation(len(s_tr)), []
         for a in range(0, len(order), cfg.batch_size):
             idx = order[a:a + cfg.batch_size]
-            b = to_torch(D.make_batch(md, s_tr[idx], j_tr[idx], with_text=cfg.use_text))
+            b = to_torch(D.make_batch(md, s_tr[idx], j_tr[idx], with_text=cfg.use_text, text_offset=cfg.text_offset))
             loss, parts = teanet_loss(model(b), b["labels"], cfg.alpha_aux)
             opt.zero_grad()
             loss.backward()
@@ -107,7 +109,7 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
             sched.step()
             step += 1
             losses.append(float(loss.detach()))
-        p_va = predict(model, md, s_va, j_va, cfg.eval_batch_size)
+        p_va = predict(model, md, s_va, j_va, cfg.eval_batch_size, cfg.text_offset)
         rec = {"epoch": epoch, "steps": step, "lr": opt.param_groups[0]["lr"], "train_loss": float(np.mean(losses)),
                "seconds": round(time.time() - t0, 1), **_val_scores(p_va, y_va)}
         history.append(rec)
@@ -129,11 +131,12 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
     return model, info
 
 
-def predict_samples(model: TEANet, md: D.ModelData, samples: pd.DataFrame, splits=("validation", "test")) -> pd.DataFrame:
+def predict_samples(model: TEANet, md: D.ModelData, samples: pd.DataFrame, splits=("validation", "test"),
+                    text_offset: int = 0) -> pd.DataFrame:
     """p_up for every sample (labelled or not) of the given splits."""
     s = samples[samples["split"].isin(splits)]
     si, sj = D.sample_positions(md, s)
-    return s[["ticker", "date"]].assign(p_up=predict(model, md, si, sj))
+    return s[["ticker", "date"]].assign(p_up=predict(model, md, si, sj, text_offset=text_offset))
 
 
 def model_dir() -> Path:
