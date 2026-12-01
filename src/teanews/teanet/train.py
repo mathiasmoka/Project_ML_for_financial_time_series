@@ -106,7 +106,7 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
             opt.step()
             sched.step()
             step += 1
-            losses.append(float(loss))
+            losses.append(float(loss.detach()))
         p_va = predict(model, md, s_va, j_va, cfg.eval_batch_size)
         rec = {"epoch": epoch, "steps": step, "lr": opt.param_groups[0]["lr"], "train_loss": float(np.mean(losses)),
                "seconds": round(time.time() - t0, 1), **_val_scores(p_va, y_va)}

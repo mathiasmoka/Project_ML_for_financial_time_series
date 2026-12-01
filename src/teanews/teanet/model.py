@@ -114,7 +114,7 @@ def teanet_loss(out: dict, labels: torch.Tensor, alpha: float = 0.5) -> tuple[to
         loss_aux = (out["temporal_attention"] * ce * have.float()).sum(1).mean()
     else:
         loss_aux = torch.zeros(())
-    return loss_T + alpha * loss_aux, {"loss_target": float(loss_T), "loss_aux": float(loss_aux)}
+    return loss_T + alpha * loss_aux, {"loss_target": float(loss_T.detach()), "loss_aux": float(loss_aux.detach())}
 
 
 def to_torch(batch: dict) -> dict:
