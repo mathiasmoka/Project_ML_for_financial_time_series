@@ -1,1 +1,5 @@
 *.html linguist-detectable=false
+
+# exclure des dossiers entiers (ex. templates, pages statiques, build)
+reports/** linguist-documentation
+reports/*.html linguist-generated
