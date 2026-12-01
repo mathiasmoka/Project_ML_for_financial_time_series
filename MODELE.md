@@ -334,3 +334,25 @@ de StockNet. Ce filtre ne garderait que 5 321 / 706 / 1 074 échantillons.
   ni le jour même. Pour atteindre 65 % (MCC 0,36), un réseau devrait extraire bien plus
   d'information qu'un sac de mots, sur 20 000 échantillons d'entraînement. Les données n'en
   montrent pas la trace.
+
+### 9.2 Résultats (test : 3 720 échantillons, le jeu de test de TEANet ; 3 graines)
+
+| Configuration | Exactitude | MCC | AUC | Sous-ensemble éligible (1,074) |
+|---|---|---|---|---|
+| Classe majoritaire | 51.29 % | 0 | 0.500 | 57.64 % |
+| Régression logistique sur les prix | 49.46 % | −0.015 | – | 49.26 % |
+| **(a) TEANet protocol, eq. (11) prices** | **51.95 ± 2.01 %** (53.4 / 49.1 / 53.4) | **0.035 ± 0.049** (0.069 / −0.035 / 0.070) | 0.525 / 0.498 / 0.528 | 55.09 % |
+| (b) same, StockNet preprocessed prices | 50.56 ± 0.92 % | 0.003 ± 0.025 | – | 52.36 % |
+| (c) StockNet code protocol (eligible training) | 50.15 ± 0.85 % | 0.009 ± 0.036 | – | 48.85 % |
+| *Diagnostic: best of 15 epochs chosen ON TEST (seed 0)* | *53.39 %* | *0.069* | | |
+| *TEANet paper* | *65.16 %* | *0.364* | | |
+| *StockNet paper / SLOT's re-run of StockNet* | *58.23 % / 53.60 %* | *0.081 / −0.025* | | |
+
+**Lecture.**
+- Les configurations fidèles sont proches du hasard. La meilleure, (a), atteint 53,4 % / MCC 0,07
+  sur 2 graines sur 3.
+- Même en choisissant l'époque sur le test, on n'atteint pas 65 % : le maximum est 53,4 %.
+- L'EDA le laissait prévoir : aucun signal transparent, même avec les tweets du jour même.
+- Les 65,16 % de l'article ne se reproduisent pas sur ses propres données, avec ses propres
+  échantillons. L'écart doit venir d'un élément que l'article ne décrit pas (protocole d'évaluation,
+  sélection, alignement, détail du modèle).

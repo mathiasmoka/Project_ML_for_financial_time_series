@@ -254,6 +254,9 @@ past moves. Baselines must be strong (price-only and text-ablated), and MCC must
 | 2026-12-01 | BigData22 split: train 2019-07-05 → 2020-03-31, validation 2020-04, test 2020-05 → 2020-06. ACL18: the paper's dates. | SLOT does not publish its BigData22 dates. Our test size (1,681) is close to the public HF test split (1,472). |
 | 2026-12-01 | Tweets have no timestamps: `calendar` rule (literature) by default, `strict` rule as a robustness check. | It measures how much of a result comes from after-close tweets (here: none). |
 | 2026-12-01 | External runs: at most 15 epochs, patience 5. | Small datasets with noisy validation; text runs take about 4 min per epoch on CPU. |
+| 2026-12-01 | Reproduce on the ORIGINAL StockNet release with an exact port of StockNet's `DataPipe`. | User instruction: assume the paper is right and reproduce its pipeline on its own data. The SLOT copy lacks timestamps and the preprocessed tokens. |
+| 2026-12-01 | Evaluate on all 3,720 labelled test samples (TEANet's set). Also report the StockNet-eligible subset (1,074). | The counts (26,614; 50.22 %) prove that TEANet used all labelled samples. |
+| 2026-12-01 | Add `--log-test`, a diagnostic that logs test scores per epoch; runs named `DIAG_*` and kept out of comparisons. | Measures the best case of selecting the epoch on test, a common source of inflated results. |
 
 ## 7. Modelling: status and next steps
 
@@ -380,6 +383,84 @@ Test sets (3 seeds, mean ± sd). Reports: `reports/models/{bigdata22_calendar,bi
   our data pipeline. The paper's headline numbers should be discussed critically in the report.
   The "different dataset" requirement is met by MT Newswires, and the public benchmarks serve as
   a control.
+
+### 7d. Faithful reproduction on the paper's own dataset: original StockNet (2026-12-01)
+
+**Instruction.** Assume the paper's results are true; reproduce its pipeline on its own dataset;
+be careful about the test period; use the EDA to know beforehand whether the result is
+reachable. Details are in MODELE.md §9; the EDA is in `reports/stocknet/eda.md`.
+
+**What changed in the data preparation.**
+- **Original release.** We now use the original StockNet data (`yumoxu/stocknet-dataset`):
+  pre-tokenised tweets with UTC timestamps, plus raw and preprocessed prices.
+- **Exact sample construction.** A line-by-line port of StockNet's `DataPipe.py`:
+  - variable window of trading days in [td−4, td] (T = 2–5);
+  - tweets dated td−5 … td−1;
+  - sign labels for the auxiliary days;
+  - the first 30 messages per position;
+  - the message vector taken at the stock-symbol position;
+  - GloVe Twitter 27B-50d;
+  - input dropout 0.3 and 15 epochs.
+- **Result: the sample set is exactly the paper's.** We get 20,339 / 2,555 / 3,720 labelled
+  samples (StockNet's published counts), 26,614 in total, split 50.22 % / 49.78 % (TEANet's own
+  numbers). So TEANet does **not** apply StockNet's "tweets on every day" filter, which would keep
+  only 5,321 / 706 / 1,074 samples.
+
+**What the EDA says before training.**
+- **Timing.** 9.6 % of a file's tweets are posted after that day's New York close (a mild
+  look-ahead in StockNet's convention). No tweet is filed under a date earlier than its posting.
+- **Test regime.** Validation covers the August–September 2015 sell-off (44.6 % rises). The test
+  starts with the **October 2015 rally** (67 % rises among eligible samples), so the validation
+  and test regimes are opposite. A constant "up" scores 57.6 % on the eligible test subset (about
+  StockNet's published 58.2 %) and 51.3 % on the full test.
+- **Price features.** StockNet's preprocessed features (raw high/low over the adjusted close, and
+  a close change in dollars) correlate only 0.08–0.28 with the paper's eq. (11).
+- **Transparent models find no signal.** On the test set, AUC is between 0.45 and 0.51 for:
+  - prices (51.7 % / 0.012);
+  - TF-IDF on the previous day's tweets (46.6 % / −0.049);
+  - TF-IDF + prices (49.0 % / 0.003);
+  - *even same-day tweets, with look-ahead (52.6 % / 0.023).*
+- **Expectation before training.** The data shows no trace of the signal needed for 65 % (MCC
+  0.36). A deep model can exploit non-linear text patterns, but this gap is large.
+
+**Configurations running** (3 seeds each, 15 epochs, best validation epoch):
+- (a) TEANet protocol with eq. (11) prices;
+- (b) the same with StockNet's preprocessed prices;
+- (c) StockNet's code protocol, with the eligibility filter;
+- plus a **diagnostic** run (`DIAG_*`) that logs the test score at every epoch, never used for
+  selection. It shows whether *any* epoch, i.e. selection on test, would approach 65 %.
+
+**Results** (`reports/models/stocknet_paper/`, `stocknet_stocknet/`):
+
+| Configuration (test, 3,720 samples, 3 seeds) | Accuracy | MCC | AUC | Eligible subset (1,074) |
+|---|---|---|---|---|
+| Majority | 51.29 % | 0 | 0.500 | 57.64 % |
+| Logistic regression on prices | 49.46 % | −0.015 | – | 49.26 % |
+| **(a) TEANet protocol, eq. (11) prices** | **51.95 ± 2.01 %** (53.4 / 49.1 / 53.4) | **0.035 ± 0.049** (0.069 / −0.035 / 0.070) | 0.525 / 0.498 / 0.528 | 55.09 % |
+| (b) same, StockNet preprocessed prices | 50.56 ± 0.92 % | 0.003 ± 0.025 | – | 52.36 % |
+| (c) StockNet code protocol (eligible training) | 50.15 ± 0.85 % | 0.009 ± 0.036 | – | 48.85 % |
+| *Diagnostic: best of 15 epochs chosen ON TEST (seed 0)* | *53.39 %* | *0.069* | | |
+| *TEANet paper* | *65.16 %* | *0.364* | | |
+| *StockNet paper / SLOT's re-run of StockNet* | *58.23 % / 53.60 %* | *0.081 / −0.025* | | |
+
+**Reading.**
+- **Our best faithful configuration is (a):** 53.4 % / MCC 0.07 for 2 seeds out of 3. That is
+  StockNet's published MCC level (0.081), but on a test set whose majority rate is 51.3 %. The
+  third seed is at chance, so the average is 52.0 % / 0.035, and seed 0's confidence interval
+  [0.001; 0.134] barely excludes 0.
+- **Even selecting the epoch on test does not approach 65 %.** The best of 15 epochs is 53.4 %,
+  and every other epoch is between 49.8 % and 51.3 %.
+- **StockNet's preprocessed price features hurt.** They fit the training set faster (loss 0.93
+  against 1.04) and overfit, probably because their raw/adjusted mix encodes the stock's identity.
+- **The "tweets on every day" filter does not help** (c).
+- **The EDA predicted this.** No transparent model finds any signal, not even with same-day tweets.
+- **Conclusion.** With the paper's own data, its exact sample set (26,614 targets) and a faithful
+  pipeline, TEANet's 65.16 % / 0.364 is not reproduced. The result is in line with StockNet's
+  published 58.2 % / 0.081, which equals the up rate of its eligible test subset (57.6 %), and with
+  independent re-runs (SLOT: 53.6 %). If the paper's numbers are right, the gap must come from
+  something the paper does not describe: test-set selection, a different split or evaluation
+  protocol, label alignment, or an implementation detail of the model. To discuss in the report.
+
 
 **Next.**
 1. Paper's ablations, flags already in place: `--no-text` (W/O text) and `--no-price` (W/O price).
