@@ -1,0 +1,102 @@
+{
+ "dataset": "stocknet",
+ "tweet_rule": "paper",
+ "splits": {
+  "train": [
+   "2014-01-01",
+   "2015-07-31"
+  ],
+  "validation": [
+   "2015-08-01",
+   "2015-09-30"
+  ],
+  "test": [
+   "2015-10-01",
+   "2015-12-31"
+  ]
+ },
+ "summary": [
+  {
+   "split": "train",
+   "from": "2014-01-01",
+   "to": "2015-07-31",
+   "sessions": 398,
+   "stocks": 87,
+   "samples_all": 34212,
+   "samples_labelled": 20339,
+   "labelled_share": 0.5944990061966562,
+   "up_share_labelled": 0.50730124391563,
+   "with_text_labelled": 0.7157677368602193
+  },
+  {
+   "split": "validation",
+   "from": "2015-08-01",
+   "to": "2015-09-30",
+   "sessions": 42,
+   "stocks": 87,
+   "samples_all": 3654,
+   "samples_labelled": 2555,
+   "labelled_share": 0.6992337164750958,
+   "up_share_labelled": 0.4457925636007828,
+   "with_text_labelled": 0.7397260273972602
+  },
+  {
+   "split": "test",
+   "from": "2015-10-01",
+   "to": "2015-12-31",
+   "sessions": 64,
+   "stocks": 87,
+   "samples_all": 5568,
+   "samples_labelled": 3720,
+   "labelled_share": 0.6681034482758621,
+   "up_share_labelled": 0.5129032258064516,
+   "with_text_labelled": 0.7236559139784946
+  }
+ ],
+ "build": {
+  "dataset": "stocknet",
+  "feature_set": "paper",
+  "stocks": 87,
+  "sessions": 515,
+  "tweets": 106338,
+  "build_seconds": 3.6
+ },
+ "summary_eligible": [
+  {
+   "split": "train",
+   "from": "2014-01-01",
+   "to": "2015-07-31",
+   "sessions": 364,
+   "stocks": 76,
+   "samples_all": 8832,
+   "samples_labelled": 5321,
+   "labelled_share": 0.6024682971014492,
+   "up_share_labelled": 0.514752866002631,
+   "with_text_labelled": 1.0
+  },
+  {
+   "split": "validation",
+   "from": "2015-08-01",
+   "to": "2015-09-30",
+   "sessions": 39,
+   "stocks": 60,
+   "samples_all": 1016,
+   "samples_labelled": 706,
+   "labelled_share": 0.6948818897637795,
+   "up_share_labelled": 0.4745042492917847,
+   "with_text_labelled": 1.0
+  },
+  {
+   "split": "test",
+   "from": "2015-10-01",
+   "to": "2015-12-31",
+   "sessions": 61,
+   "stocks": 62,
+   "samples_all": 1649,
+   "samples_labelled": 1074,
+   "labelled_share": 0.6513038204972711,
+   "up_share_labelled": 0.5763500931098696,
+   "with_text_labelled": 1.0
+  }
+ ]
+}

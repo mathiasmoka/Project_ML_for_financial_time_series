@@ -1,0 +1,184 @@
+{
+ "config": {
+  "seed": 0,
+  "batch_size": 32,
+  "lr": 0.001,
+  "decay_rate": 0.96,
+  "decay_steps": 100,
+  "max_epochs": 15,
+  "patience": 15,
+  "alpha_aux": 0.5,
+  "grad_clip": 5.0,
+  "use_text": true,
+  "use_price": true,
+  "d_model": 50,
+  "n_heads": 5,
+  "d_ff": 200,
+  "n_layers": 1,
+  "dropout": 0.1,
+  "hidden": 100,
+  "d_att": 100,
+  "train_embeddings": false,
+  "threads": 2,
+  "eval_batch_size": 256,
+  "text_offset": 0,
+  "variable_length": true,
+  "require_eligible": true,
+  "aux_labels": "sign",
+  "msg_pool": "target",
+  "input_dropout": 0.3
+ },
+ "n_params": 131308,
+ "history": [
+  {
+   "epoch": 1,
+   "steps": 167,
+   "lr": 0.0009340991119090581,
+   "train_loss": 1.049785579036096,
+   "seconds": 139.6,
+   "val_accuracy": 0.4985835694050991,
+   "val_mcc": -0.013223962457482462
+  },
+  {
+   "epoch": 2,
+   "steps": 334,
+   "lr": 0.0008725411508692909,
+   "train_loss": 1.0439095211600116,
+   "seconds": 141.6,
+   "val_accuracy": 0.4971671388101983,
+   "val_mcc": 0.033717939329299715
+  },
+  {
+   "epoch": 3,
+   "steps": 501,
+   "lr": 0.000815039914131112,
+   "train_loss": 1.042703064615855,
+   "seconds": 142.3,
+   "val_accuracy": 0.4886685552407932,
+   "val_mcc": 0.03232329141274894
+  },
+  {
+   "epoch": 4,
+   "steps": 668,
+   "lr": 0.0007613280599603066,
+   "train_loss": 1.0416600918341539,
+   "seconds": 140.1,
+   "val_accuracy": 0.5070821529745042,
+   "val_mcc": 0.036280108643038204
+  },
+  {
+   "epoch": 5,
+   "steps": 835,
+   "lr": 0.0007111558646803685,
+   "train_loss": 1.0408092972761143,
+   "seconds": 141.7,
+   "val_accuracy": 0.47592067988668557,
+   "val_mcc": -0.006613762877892418
+  },
+  {
+   "epoch": 6,
+   "steps": 1002,
+   "lr": 0.0006642900616268504,
+   "train_loss": 1.040007170802819,
+   "seconds": 164.5,
+   "val_accuracy": 0.4915014164305949,
+   "val_mcc": 0.008457041269090863
+  },
+  {
+   "epoch": 7,
+   "steps": 1169,
+   "lr": 0.0006205127566156544,
+   "train_loss": 1.038473569704387,
+   "seconds": 171.0,
+   "val_accuracy": 0.5113314447592068,
+   "val_mcc": 0.02577550164447872
+  },
+  {
+   "epoch": 8,
+   "steps": 1336,
+   "lr": 0.0005796204148829242,
+   "train_loss": 1.0380969725683065,
+   "seconds": 169.0,
+   "val_accuracy": 0.5127478753541076,
+   "val_mcc": -0.006028173419187452
+  },
+  {
+   "epoch": 9,
+   "steps": 1503,
+   "lr": 0.0005414229147864993,
+   "train_loss": 1.0374155030279102,
+   "seconds": 168.7,
+   "val_accuracy": 0.5254957507082153,
+   "val_mcc": 0.06488204193745267
+  },
+  {
+   "epoch": 10,
+   "steps": 1670,
+   "lr": 0.0005057426638692826,
+   "train_loss": 1.0350677392439929,
+   "seconds": 166.7,
+   "val_accuracy": 0.49575070821529743,
+   "val_mcc": -0.005049978840568807
+  },
+  {
+   "epoch": 11,
+   "steps": 1837,
+   "lr": 0.00047241377317481804,
+   "train_loss": 1.0364076659351051,
+   "seconds": 170.1,
+   "val_accuracy": 0.5056657223796034,
+   "val_mcc": 0.006888980641092125
+  },
+  {
+   "epoch": 12,
+   "steps": 2004,
+   "lr": 0.0004412812859762047,
+   "train_loss": 1.0349244621699443,
+   "seconds": 169.6,
+   "val_accuracy": 0.49291784702549574,
+   "val_mcc": 0.01262488216053404
+  },
+  {
+   "epoch": 13,
+   "steps": 2171,
+   "lr": 0.00041220045733245987,
+   "train_loss": 1.0347503166712686,
+   "seconds": 171.9,
+   "val_accuracy": 0.5141643059490085,
+   "val_mcc": 0.03267050832700529
+  },
+  {
+   "epoch": 14,
+   "steps": 2338,
+   "lr": 0.00038503608112275836,
+   "train_loss": 1.0335705915610947,
+   "seconds": 170.1,
+   "val_accuracy": 0.5297450424929179,
+   "val_mcc": 0.0671338402642796
+  },
+  {
+   "epoch": 15,
+   "steps": 2505,
+   "lr": 0.00035966186142971255,
+   "train_loss": 1.0343438940133878,
+   "seconds": 168.5,
+   "val_accuracy": 0.5254957507082153,
+   "val_mcc": 0.05512468808003363
+  }
+ ],
+ "best_epoch": 14,
+ "best_val_mcc": 0.0671338402642796,
+ "data_stats": {
+  "vocab_size": 31086,
+  "distinct_tokens": 56109,
+  "token_coverage": 0.9223071642052992,
+  "n_messages": 93056,
+  "mean_len": 20.81832444979367,
+  "text_field": "tokens",
+  "glove": "twitter",
+  "msg_select": "first",
+  "build_seconds": 2.3
+ },
+ "minutes": 40.5,
+ "dataset": "stocknet_paper"
+}

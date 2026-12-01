@@ -1,0 +1,197 @@
+{
+ "price_features": {
+  "corr_high_paper_vs_stocknet": 0.116,
+  "corr_low_paper_vs_stocknet": 0.284,
+  "corr_close_return_vs_stocknet_dollar_change": 0.077,
+  "median_abs_gap_high": 0.0799
+ },
+ "tweet_timing": {
+  "tweets": 106338,
+  "with_timestamp": 1.0,
+  "posted_after_NY_close_of_file_date": 0.0959,
+  "posted_before_file_date_NY": 0.205,
+  "posted_after_file_date_NY_midnight": 0.0
+ },
+ "samples": {
+  "train": {
+   "all_labelled": 20339,
+   "eligible_labelled": 5321,
+   "published_stocknet": 20339
+  },
+  "validation": {
+   "all_labelled": 2555,
+   "eligible_labelled": 706,
+   "published_stocknet": 2555
+  },
+  "test": {
+   "all_labelled": 3720,
+   "eligible_labelled": 1074,
+   "published_stocknet": 3720
+  }
+ },
+ "T_distribution_eligible": {
+  "2": 631,
+  "3": 4237,
+  "4": 1302,
+  "5": 931
+ },
+ "regime": {
+  "train": {
+   "up_share_eligible": 0.5148,
+   "mean_abs_ret": 0.0093,
+   "market_cum_return": 0.1531,
+   "market_up_days": 0.55,
+   "stocks": 74,
+   "top5_stock_share": 0.22,
+   "top5_stocks": [
+    "FB",
+    "AMZN",
+    "AAPL",
+    "GOOG",
+    "MSFT"
+   ]
+  },
+  "validation": {
+   "up_share_eligible": 0.4745,
+   "mean_abs_ret": 0.0139,
+   "market_cum_return": -0.0855,
+   "market_up_days": 0.381,
+   "stocks": 54,
+   "top5_stock_share": 0.21,
+   "top5_stocks": [
+    "AAPL",
+    "FB",
+    "BABA",
+    "AMZN",
+    "DIS"
+   ]
+  },
+  "test": {
+   "up_share_eligible": 0.5764,
+   "mean_abs_ret": 0.0114,
+   "market_cum_return": 0.0563,
+   "market_up_days": 0.438,
+   "stocks": 58,
+   "top5_stock_share": 0.204,
+   "top5_stocks": [
+    "FB",
+    "AMZN",
+    "AAPL",
+    "BABA",
+    "CVX"
+   ]
+  }
+ },
+ "test_by_month": {
+  "2015-10": {
+   "n": 444,
+   "up_share": 0.673
+  },
+  "2015-11": {
+   "n": 372,
+   "up_share": 0.495
+  },
+  "2015-12": {
+   "n": 258,
+   "up_share": 0.527
+  }
+ },
+ "diagnostics": {
+  "majority": {
+   "validation": {
+    "n": 706,
+    "acc": 0.4745,
+    "mcc": 0.0,
+    "auc": 0.5,
+    "pred_up": 1.0
+   },
+   "test": {
+    "n": 1074,
+    "acc": 0.5764,
+    "mcc": 0.0,
+    "auc": 0.5,
+    "pred_up": 1.0
+   }
+  },
+  "logistic_price_5d": {
+   "validation": {
+    "n": 706,
+    "acc": 0.5368,
+    "mcc": 0.0946,
+    "auc": 0.6252,
+    "pred_up": 0.657
+   },
+   "test": {
+    "n": 1074,
+    "acc": 0.5168,
+    "mcc": 0.0119,
+    "auc": 0.5116,
+    "pred_up": 0.572
+   }
+  },
+  "tfidf_tweets_last_day (slot td-1)": {
+   "validation": {
+    "n": 706,
+    "acc": 0.4858,
+    "mcc": -0.0364,
+    "auc": 0.4793,
+    "pred_up": 0.425
+   },
+   "test": {
+    "n": 1074,
+    "acc": 0.4655,
+    "mcc": -0.0489,
+    "auc": 0.4533,
+    "pred_up": 0.431
+   }
+  },
+  "tfidf_tweets_last_day_before_close (td-1, <16:00 NY)": {
+   "validation": {
+    "n": 706,
+    "acc": 0.4363,
+    "mcc": -0.124,
+    "auc": 0.4465,
+    "pred_up": 0.54
+   },
+   "test": {
+    "n": 1074,
+    "acc": 0.4777,
+    "mcc": -0.056,
+    "auc": 0.4504,
+    "pred_up": 0.534
+   }
+  },
+  "tfidf_tweets_last_day + price": {
+   "validation": {
+    "n": 706,
+    "acc": 0.5666,
+    "mcc": 0.1311,
+    "auc": 0.6055,
+    "pred_up": 0.477
+   },
+   "test": {
+    "n": 1074,
+    "acc": 0.4898,
+    "mcc": 0.0029,
+    "auc": 0.4815,
+    "pred_up": 0.424
+   }
+  },
+  "LOOKAHEAD tfidf_tweets_same_day (slot td)": {
+   "validation": {
+    "n": 706,
+    "acc": 0.5099,
+    "mcc": 0.0277,
+    "auc": 0.5252,
+    "pred_up": 0.574
+   },
+   "test": {
+    "n": 1074,
+    "acc": 0.5261,
+    "mcc": 0.023,
+    "auc": 0.514,
+    "pred_up": 0.598
+   }
+  }
+ }
+}
