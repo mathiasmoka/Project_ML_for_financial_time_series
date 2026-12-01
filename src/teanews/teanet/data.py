@@ -87,9 +87,9 @@ def build_model_data(panel: pd.DataFrame, messages: pd.DataFrame, cal: pd.DataFr
 
     glove_vecs = V.load_glove(wanted=set(V.glove_key(t, glove) for toks in m["toks"] for t in toks), log=log,
                               source=glove)
-    glove = {w: glove_vecs[V.glove_key(w, glove)] for toks in m["toks"] for w in toks
+    gvecs = {w: glove_vecs[V.glove_key(w, glove)] for toks in m["toks"] for w in toks
              if V.glove_key(w, glove) in glove_vecs}
-    stoi, emb, vstats = V.build_vocab(m["toks"], glove)
+    stoi, emb, vstats = V.build_vocab(m["toks"], gvecs)
     M = len(m)
     tokens = np.zeros((M, C.MAX_WORDS), dtype=np.int32)
     lengths = np.zeros(M, dtype=np.int16)
