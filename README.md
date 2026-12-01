@@ -93,6 +93,8 @@ src/teanews/               Python package (importable on the platform from ~/maq
   teanet/data.py           model-ready arrays (prices, labels, messages per stock-day) and batches
   teanet/model.py          TEANet in PyTorch and its auxiliary loss
   teanet/train.py          training (paper's optimiser settings, early stopping on validation MCC)
+  external/stocknet_format.py  public tweet benchmarks (BigData22, ACL18 = StockNet, CIKM18) converted
+                           to the same tables; selected with --dataset in every modelling script
 scripts/
   build_data.py            build or refresh every cached table (on the platform)
   run_eda.py               compute the aggregates and render reports/eda_report.html and eda_stats.json
@@ -158,6 +160,9 @@ models/                    trained weights (platform only, gitignored)
    python scripts/train_teanet.py --seeds 0 --threads 5   # ~4-5 min per epoch on CPU; run seeds in parallel
    python scripts/evaluate_models.py              # -> reports/models/comparison_test.md
    ```
+   The same commands run on the public tweet benchmarks with `--dataset bigdata22` or
+   `--dataset acl18`, plus `--tweet-rule strict` for the no-look-ahead variant. Results go to
+   `reports/models/<dataset>_<rule>/`.
 5. **Purge the cache** at the end of the project: `python scripts/build_data.py --purge`.
 
 The platform environment (`env_stu_stargazer`, Python 3.12) already has pandas, pyarrow, s3fs,

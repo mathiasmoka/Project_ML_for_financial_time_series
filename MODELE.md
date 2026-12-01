@@ -194,3 +194,63 @@ Diagnostic :
   mouvement du lendemain n'est pas prévisible, à ce niveau, à partir des titres MT Newswires et des
   prix passés. La configuration de l'article reste notre référence « même modèle » ; le réglage
   `decay600` est conservé comme diagnostic.
+
+---
+
+## 8. Jeux de données externes : BigData22 et ACL18 (StockNet)
+
+**But.** Vérifier si des données de **tweets**, du même type que celles de l'article, permettent
+de meilleurs résultats que les dépêches MT Newswires, avec exactement le même modèle et le même
+protocole d'évaluation.
+
+**Source.** `data.zip` du dépôt public des auteurs de SLOT (Soun et al., IEEE BigData 2022) :
+`https://github.com/deeptrade-public/slot`, 71 Mo, empreinte SHA-256 vérifiée au téléchargement.
+L'archive contient trois jeux au même format :
+- `bigdata22` : 50 actions, 2019-07-05 → 2020-06-30 ;
+- `acl18` : StockNet, soit **le jeu 1 de l'article TEANet** ;
+- `cikm18` : enregistré, mais pas encore utilisé.
+
+Ce sont des données publiques, hors licence MaQI, mais elles restent hors de git : elles vivent
+dans le cache de la plateforme, `~/.cache/teanet/external/`.
+
+**Intégration modulaire** (`src/teanews/external/stocknet_format.py`). Le jeu est converti dans
+les mêmes tables que la chaîne MT Newswires (`calendar`, `messages`, `panel`, plus `ohlc`). Ensuite,
+`splits`, `teanet/data`, le modèle, les références et `evaluation` sont réutilisés tels quels. Le
+jeu se choisit avec `--dataset {mtn,bigdata22,acl18,cikm18}` dans les quatre scripts ; `mtn` reste
+la valeur par défaut, avec des chemins inchangés.
+
+Faits vérifiés sur les fichiers :
+- `label[d]` est le mouvement du jour d (clôture d−1 → clôture d), avec les seuils +0,55 % et
+  −0,5 % : 100 % de concordance quand on le recalcule ;
+- `n_adj_close[d] = 100·(P_d / P_{d−1} − 1)`, où P est la clôture ajustée ;
+- `c_open`, `c_high` et `c_low` sont relatifs à la clôture du jour.
+
+Caractéristiques de prix de l'article : `p_a = [ret, (1+c_high)(1+ret)−1, (1+c_low)(1+ret)−1]`.
+Le trading utilise l'OHLC ajusté reconstruit.
+
+| | BigData22 | ACL18 (StockNet) |
+|---|---|---|
+| Actions | 50 | 87 |
+| Séances | 260 | 514 |
+| Tweets | 275 120 (article SLOT : 272 762) | 106 338 (StockNet : 106 271) |
+| Découpage | train 2019-07-05 → 2020-03-31, validation avril 2020, test mai–juin 2020 (❓ notre choix : SLOT ne publie pas ses dates) | 📄 train → 2015-07-31, validation août–septembre 2015, test octobre–décembre 2015 (dates de l'article, tableau 1) |
+| Échantillons étiquetés (train / validation / test) | 6 197 / 926 / 1 681 | 20 781 / 2 555 / 3 720 (article : 26 614 cibles au total ; nous en avons 27 056) |
+| Avec texte dans la fenêtre | 92 % | 75–80 % |
+
+**Datation des tweets** (🔁 les fichiers n'ont pas d'horodatage, seulement le jour) :
+- `calendar` (par défaut) : la convention de StockNet, TEANet et SLOT. Un tweet daté d sert à toute
+  cible postérieure à d. Cela introduit une légère anticipation : les tweets publiés après la
+  clôture de td−1 servent à prédire le mouvement de td.
+- `strict` : chaque tweet est traité comme publié après la clôture de son jour, donc aucune
+  anticipation.
+
+L'écart entre les deux règles mesure la part du résultat qui vient de cette anticipation.
+
+**Entraînement.** Même configuration que pour MT Newswires (paramètres de l'article, perte
+auxiliaire, 3 graines). Seule différence : au plus 15 époques et une patience de 5, car les jeux
+sont petits et la validation est bruitée. Sur ces jeux, la décroissance de l'article (×0,96 tous
+les 100 pas) correspond à peu près à celle de l'article par époque : 194 pas par époque sur
+BigData22, 650 sur ACL18.
+
+Les résultats sont dans `reports/models/<jeu>_<règle>/comparison_test.md` et dans
+`RESEARCH_PROCESS.md`.
