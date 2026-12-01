@@ -1,4 +1,4 @@
-*.html linguist-detectable=false
+*.html linguist-documentation
 
 # exclure des dossiers entiers (ex. templates, pages statiques, build)
 reports/** linguist-documentation
