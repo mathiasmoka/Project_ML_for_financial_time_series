@@ -3,6 +3,7 @@
     python scripts/train_teanet.py --seeds 0 1 2            # full model
     python scripts/train_teanet.py --seeds 0 --no-text       # paper's ablation "W/O text"
     python scripts/train_teanet.py --seeds 0 --no-price      # paper's ablation "W/O price"
+    python scripts/train_teanet.py --dataset bigdata22 --seeds 0 1 2 3 4 --max-epochs 30 --patience 8
 
 Weights -> models/<name>__seed<k>.pt (platform, gitignored); training curves ->
 reports/models/<name>__seed<k>_training.json; predictions -> ~/.cache/teanet/predictions/.
@@ -26,6 +27,11 @@ ap.add_argument("--decay-steps", type=int, default=100,
 ap.add_argument("--threads", type=int, default=8)
 ap.add_argument("--text-field", default="headline", choices=["headline", "headline_lead"])
 ap.add_argument("--name", default=None)
+ap.add_argument("--patience", type=int, default=3)
+ap.add_argument("--dataset", default="mtn", choices=experiment.DATASET_CHOICES,
+                help="mtn = MT Newswires (default); bigdata22 / acl18 / cikm18 = public tweet benchmarks")
+ap.add_argument("--tweet-rule", default="calendar", choices=["calendar", "strict"],
+                help="external datasets only: tweet day -> slot rule (see external/stocknet_format.py)")
 ap.add_argument("--sanity-same-day-text", action="store_true",
                 help="LOOK-AHEAD diagnostic: feed same-day news to check the text pipeline; never a model")
 a = ap.parse_args()
@@ -35,17 +41,20 @@ if a.sanity_same_day_text:
     name = "SANITY_same_day_text" + ("_wo_price" if a.no_price else "")
 if a.decay_steps != 100 and not a.name:
     name += f"_decay{a.decay_steps}"
-samples = experiment.load_samples()
-md = experiment.load_model_data(a.text_field)
+ns = experiment.tag(a.dataset, a.tweet_rule)
+samples = experiment.load_samples(ds=a.dataset, tweet_rule=a.tweet_rule)
+md = experiment.load_model_data(a.text_field, ds=a.dataset, tweet_rule=a.tweet_rule)
 for seed in a.seeds:
     t0 = time.time()
     cfg = TR.TrainConfig(seed=seed, use_text=not a.no_text, use_price=not a.no_price, max_epochs=a.max_epochs,
                          threads=a.threads, text_offset=1 if a.sanity_same_day_text else 0,
-                         decay_steps=a.decay_steps)
-    print(f"== {name} seed {seed}")
+                         decay_steps=a.decay_steps, patience=a.patience)
+    print(f"== {name} seed {seed} [{ns}]")
     model, info = TR.train(md, samples, cfg)
     pred = TR.predict_samples(model, md, samples, text_offset=cfg.text_offset)
-    evaluation.save_predictions(pred, name, seed)
+    evaluation.save_predictions(pred, name, seed, ns=ns)
     info["minutes"] = round((time.time() - t0) / 60, 1)
-    TR.save_run(model, info, f"{name}__seed{seed}", experiment.REPORT_DIR)
+    info["dataset"] = ns
+    run_name = f"{name}__seed{seed}" if a.dataset == "mtn" else f"{ns}__{name}__seed{seed}"
+    TR.save_run(model, info, run_name, experiment.report_dir(a.dataset, a.tweet_rule))
     print(f"   done in {info['minutes']} min, best epoch {info['best_epoch']}, best val MCC {info['best_val_mcc']:.4f}")

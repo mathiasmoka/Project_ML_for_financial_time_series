@@ -2,6 +2,7 @@
 
     python scripts/evaluate_models.py                  # test split
     python scripts/evaluate_models.py --split validation
+    python scripts/evaluate_models.py --dataset bigdata22 [--tweet-rule strict]
 
 Writes reports/models/comparison_<split>.md and metrics_<split>.json (aggregates only).
 """
@@ -15,20 +16,26 @@ from teanews import evaluation, experiment  # noqa: E402
 ap = argparse.ArgumentParser()
 ap.add_argument("--split", default="test", choices=["validation", "test"])
 ap.add_argument("--n-boot", type=int, default=1000)
+ap.add_argument("--dataset", default="mtn", choices=experiment.DATASET_CHOICES,
+                help="mtn = MT Newswires (default); bigdata22 / acl18 / cikm18 = public tweet benchmarks")
+ap.add_argument("--tweet-rule", default="calendar", choices=["calendar", "strict"],
+                help="external datasets only: tweet day -> slot rule (see external/stocknet_format.py)")
 a = ap.parse_args()
 
-samples = experiment.load_samples()
-ohlc = evaluation.load_ohlc()
-preds = evaluation.load_predictions()
+ns = experiment.tag(a.dataset, a.tweet_rule)
+rdir = experiment.report_dir(a.dataset, a.tweet_rule)
+samples = experiment.load_samples(ds=a.dataset, tweet_rule=a.tweet_rule)
+ohlc = experiment.load_ohlc(a.dataset, a.tweet_rule)
+preds = evaluation.load_predictions(ns=ns)
 results = {}
 for (model, seed), p in preds.groupby(["model", "seed"]):
     results.setdefault(model, []).append(evaluation.evaluate(p, samples, a.split, ohlc, n_boot=a.n_boot))
 # look-ahead diagnostics (SANITY_*) are kept out of the model comparison
 models = {k: v for k, v in results.items() if not k.startswith("SANITY")}
 sanity = {k: v for k, v in results.items() if k.startswith("SANITY")}
-table = evaluation.write_report(models, experiment.REPORT_DIR, a.split)
+table = evaluation.write_report(models, rdir, a.split)
 print(table.to_string(index=False))
 if sanity:
-    st = evaluation.write_report(sanity, experiment.REPORT_DIR / "sanity", a.split)
+    st = evaluation.write_report(sanity, rdir / "sanity", a.split)
     print("\nLOOK-AHEAD sanity checks (not models):")
     print(st.to_string(index=False))

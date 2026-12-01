@@ -20,6 +20,7 @@ import pandas as pd
 
 from . import config as C
 
+# Default split = MT Newswires dataset. External datasets pass their own (external/stocknet_format.py).
 SPLITS: dict[str, tuple[str, str]] = {
     "train": ("2016-01-01", "2022-12-31"),
     "validation": ("2023-01-01", "2023-12-31"),
@@ -27,14 +28,14 @@ SPLITS: dict[str, tuple[str, str]] = {
 }
 
 
-def assign_split(dates: pd.Series) -> pd.Series:
+def assign_split(dates: pd.Series, splits: dict | None = None) -> pd.Series:
     out = pd.Series(pd.NA, index=dates.index, dtype="object")
-    for name, (a, b) in SPLITS.items():
+    for name, (a, b) in (splits or SPLITS).items():
         out[(dates >= a) & (dates <= b)] = name
     return out
 
 
-def sample_index(panel: pd.DataFrame, lag: int = C.LAG_DAYS) -> pd.DataFrame:
+def sample_index(panel: pd.DataFrame, lag: int = C.LAG_DAYS, splits: dict | None = None) -> pd.DataFrame:
     """One row per (ticker, td) with valid model inputs.
 
     Valid = the lag slots td-lag .. td-1 all have price features (pa_close, pa_high, pa_low), the
@@ -48,16 +49,16 @@ def sample_index(panel: pd.DataFrame, lag: int = C.LAG_DAYS) -> pd.DataFrame:
     lag_ok = price_ok.groupby(p["ticker"]).transform(lambda x: x.shift(1).rolling(lag, min_periods=lag).min())
     valid = (lag_ok == 1) & p["ret"].notna() & ~p["gap_in_lag"] & (p["t_idx"] >= lag)
     s = p.loc[valid, ["ticker", "date", "t_idx", "ret", "label", "n_news_lag"]].copy()
-    s["split"] = assign_split(s["date"])
+    s["split"] = assign_split(s["date"], splits)
     s = s[s["split"].notna()]
     s["labelled"] = s["label"].notna()
     s["has_text"] = s["n_news_lag"] > 0
     return s.reset_index(drop=True)
 
 
-def split_summary(samples: pd.DataFrame) -> pd.DataFrame:
+def split_summary(samples: pd.DataFrame, splits: dict | None = None) -> pd.DataFrame:
     rows = []
-    for name, (a, b) in SPLITS.items():
+    for name, (a, b) in (splits or SPLITS).items():
         s = samples[samples["split"] == name]
         lab = s[s["labelled"]]
         rows.append({

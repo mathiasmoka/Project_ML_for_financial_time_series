@@ -39,16 +39,21 @@ TRADING_DAYS = 252
 
 
 # --- storage -------------------------------------------------------------------------------------
-def save_predictions(pred: pd.DataFrame, model: str, seed: int = 0) -> Path:
-    d = C.cache_dir(PRED_DIR)
-    path = d / f"{model}__seed{seed}.parquet"
+def _pred_dir(ns: str = "mtn") -> Path:
+    """Predictions of the MT Newswires models sit at the root of predictions/ (historical layout);
+    other datasets in predictions/<tag>/ (see experiment.tag)."""
+    return C.cache_dir(PRED_DIR if ns == "mtn" else f"{PRED_DIR}/{ns}")
+
+
+def save_predictions(pred: pd.DataFrame, model: str, seed: int = 0, ns: str = "mtn") -> Path:
+    path = _pred_dir(ns) / f"{model}__seed{seed}.parquet"
     pred[["ticker", "date", "p_up"]].to_parquet(path, index=False)
     return path
 
 
-def load_predictions(model: str | None = None) -> pd.DataFrame:
+def load_predictions(model: str | None = None, ns: str = "mtn") -> pd.DataFrame:
     frames = []
-    for f in sorted(C.cache_dir(PRED_DIR).glob("*.parquet")):
+    for f in sorted(_pred_dir(ns).glob("*.parquet")):
         name, seed = f.stem.split("__seed")
         if model is None or name == model:
             frames.append(pd.read_parquet(f).assign(model=name, seed=int(seed)))
