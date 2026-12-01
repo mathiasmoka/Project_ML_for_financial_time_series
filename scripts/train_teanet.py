@@ -21,6 +21,8 @@ ap.add_argument("--seeds", type=int, nargs="+", default=[0])
 ap.add_argument("--no-text", action="store_true")
 ap.add_argument("--no-price", action="store_true")
 ap.add_argument("--max-epochs", type=int, default=8)
+ap.add_argument("--decay-steps", type=int, default=100,
+                help="LR x0.96 every N steps (paper: 100). Larger = slower decay; recorded in the run name")
 ap.add_argument("--threads", type=int, default=8)
 ap.add_argument("--text-field", default="headline", choices=["headline", "headline_lead"])
 ap.add_argument("--name", default=None)
@@ -31,12 +33,15 @@ a = ap.parse_args()
 name = a.name or "teanet" + ("_wo_text" if a.no_text else "") + ("_wo_price" if a.no_price else "")
 if a.sanity_same_day_text:
     name = "SANITY_same_day_text" + ("_wo_price" if a.no_price else "")
+if a.decay_steps != 100 and not a.name:
+    name += f"_decay{a.decay_steps}"
 samples = experiment.load_samples()
 md = experiment.load_model_data(a.text_field)
 for seed in a.seeds:
     t0 = time.time()
     cfg = TR.TrainConfig(seed=seed, use_text=not a.no_text, use_price=not a.no_price, max_epochs=a.max_epochs,
-                         threads=a.threads, text_offset=1 if a.sanity_same_day_text else 0)
+                         threads=a.threads, text_offset=1 if a.sanity_same_day_text else 0,
+                         decay_steps=a.decay_steps)
     print(f"== {name} seed {seed}")
     model, info = TR.train(md, samples, cfg)
     pred = TR.predict_samples(model, md, samples, text_offset=cfg.text_offset)
