@@ -19,4 +19,4 @@ __pycache__/
 # Platform run artefacts
 *.log
 # Trained models stay on the platform; copy selected ones explicitly (see README)
-models/
+/models/
