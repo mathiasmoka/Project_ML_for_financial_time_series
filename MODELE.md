@@ -254,3 +254,13 @@ BigData22, 650 sur ACL18.
 
 Les résultats sont dans `reports/models/<jeu>_<règle>/comparison_test.md` et dans
 `RESEARCH_PROCESS.md`.
+
+**Résultats (test, 3 graines).**
+- **BigData22** : TEANet 50,2 % / MCC 0,001 (règle `calendar`) et 50,8 % / 0,008 (règle
+  `strict`). Sans texte : 52,9 % / 0,039. Classe majoritaire : 52,9 %.
+- **ACL18 (StockNet, jeu 1 de l'article)** : TEANet 50,7 % / 0,016, contre **65,16 % / 0,364**
+  dans l'article. Sans texte : 50,1 % / −0,007, contre 59,99 % / 0,170 dans l'article.
+
+Les données de type tweets ne font pas mieux que les dépêches. Le résultat de l'article sur son
+propre jeu ne se reproduit pas avec notre implémentation, ce qui rejoint la reproduction de
+StockNet par les auteurs de SLOT (53,6 % / −0,025).

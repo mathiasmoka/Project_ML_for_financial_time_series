@@ -250,6 +250,10 @@ past moves. Baselines must be strong (price-only and text-ablated), and MCC must
 | 2026-12-01 | 3 seeds per neural model; report mean ± sd. | DL results on noisy targets vary with the seed. |
 | 2026-12-01 | Add a look-ahead **sanity check** (same-day text, runs named `SANITY_*`, reported separately). | It separates "no signal in the data" from "the pipeline cannot learn". |
 | 2026-12-01 | `.gitignore`: `/models/`, anchored to the root. | The previous `models/` rule also hid `reports/models/`. |
+| 2026-12-01 | Add public tweet benchmarks (BigData22, ACL18/StockNet) as a pluggable dataset module; `mtn` stays the default. | Tests whether data of the paper's type helps, and whether the paper's own dataset reproduces. The pipeline is enriched, not replaced (user request). |
+| 2026-12-01 | BigData22 split: train 2019-07-05 → 2020-03-31, validation 2020-04, test 2020-05 → 2020-06. ACL18: the paper's dates. | SLOT does not publish its BigData22 dates. Our test size (1,681) is close to the public HF test split (1,472). |
+| 2026-12-01 | Tweets have no timestamps: `calendar` rule (literature) by default, `strict` rule as a robustness check. | It measures how much of a result comes from after-close tweets (here: none). |
+| 2026-12-01 | External runs: at most 15 epochs, patience 5. | Small datasets with noisy validation; text runs take about 4 min per epoch on CPU. |
 
 ## 7. Modelling: status and next steps
 
@@ -336,6 +340,46 @@ epoch* as the paper. Test set, 1 seed:
 - **Calibration.** Models are skewed: they predict "up" 63–100 % of the time, while the sanity
   run with decay 600 predicts it only 20 % of the time. AUC is the cleaner ranking measure here,
   and the 0.5 threshold matters for accuracy.
+
+### 7c. Public tweet benchmarks: BigData22 and ACL18 / StockNet (2026-12-01)
+
+**Question.** Would data of the paper's type (tweets) give better results than MT Newswires? The
+same model, same code and same evaluation protocol are run on:
+- **BigData22** (Soun et al. 2022): 50 stocks, 2019-07 → 2020-06;
+- **ACL18 = StockNet**: **the TEANet paper's own dataset 1**, with the paper's split dates.
+
+Both come from the public `data.zip` of `github.com/deeptrade-public/slot`, through the module
+`src/teanews/external/stocknet_format.py`. Details are in MODELE.md §8.
+
+Test sets (3 seeds, mean ± sd). Reports: `reports/models/{bigdata22_calendar,bigdata22_strict,acl18_calendar}/`.
+
+| Dataset (labelled test samples) | Model | Accuracy | MCC | Reference |
+|---|---|---|---|---|
+| BigData22, calendar rule (1,681) | TEANet | 50.23 ± 1.74 % | 0.001 ± 0.013 | SLOT paper: StockNet 52.99 / −0.016, SLOT 54.81 / 0.095 |
+| | TEANet without text | 52.92 ± 1.36 % | 0.039 ± 0.029 | |
+| | majority / logistic on prices | 52.94 % / 49.02 % | 0 / −0.031 | |
+| BigData22, strict rule (1,681) | TEANet | 50.78 ± 1.59 % | 0.008 ± 0.018 | |
+| **ACL18 / StockNet** (3,720) | TEANet | 50.68 ± 1.56 % | 0.016 ± 0.024 | **TEANet paper: 65.16 / 0.364**; SLOT paper's StockNet re-run: 53.60 / −0.025 |
+| | TEANet without text | 50.13 ± 1.04 % | −0.007 ± 0.003 | TEANet paper: 59.99 / 0.170 |
+| | majority / logistic on prices | 48.71 % / 51.29 % | 0 / 0 | |
+
+**Reading.**
+- **Tweets do not do better than newswires.** On both tweet datasets, TEANet stays at chance
+  level, as it does on MT Newswires. On BigData22 it is even below its own price-only ablation.
+  MCC confidence intervals are wide (about ±0.1) because the test sets are small (1.7k and 3.7k
+  samples over 42 and 64 days).
+- **The paper's dataset-1 result does not reproduce.** We obtain 50.7 % / 0.016, against 65.16 % /
+  0.364 in the paper, with the paper's own data, split and hyperparameters. This agrees with
+  independent re-runs: SLOT's authors obtain 53.6 % / −0.025 for StockNet on the same data. The
+  best published tweet model on these benchmarks, SLOT, reaches 54.8–58.7 %.
+- **The look-ahead convention is not the driver.** On BigData22, the calendar and strict rules give
+  the same result (0.001 against 0.008).
+- **Validation scores were misleading.** BigData22 validation is a single month (April 2020, 926
+  samples): price-only runs reached a validation MCC of 0.2, which fell to 0.04 on test.
+- **Consequence for the project.** The near-chance result is not specific to MT Newswires or to
+  our data pipeline. The paper's headline numbers should be discussed critically in the report.
+  The "different dataset" requirement is met by MT Newswires, and the public benchmarks serve as
+  a control.
 
 **Next.**
 1. Paper's ablations, flags already in place: `--no-text` (W/O text) and `--no-price` (W/O price).
