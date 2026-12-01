@@ -52,13 +52,25 @@ def _read_glove_txt(lines, wanted: set[str] | None) -> dict[str, np.ndarray]:
     return vecs
 
 
-def load_glove(wanted: set[str] | None = None, log=print) -> dict[str, np.ndarray]:
-    """GloVe 6B 50d vectors as {word: vector}, restricted to ``wanted`` if given."""
+# StockNet's preprocessed tweets use these placeholders; GloVe Twitter has its own.
+_TWITTER_MAP = {"url": "<url>", "at_user": "<user>", "$": "$"}
+
+
+def glove_key(token: str, source: str = "6B") -> str:
+    """Token -> GloVe lookup key (identity for 6B; StockNet placeholders for Twitter)."""
+    return _TWITTER_MAP.get(token, token) if source == "twitter" else token
+
+
+def load_glove(wanted: set[str] | None = None, log=print, source: str = "6B") -> dict[str, np.ndarray]:
+    """GloVe 50d vectors as {word: vector}, restricted to ``wanted`` if given.
+    ``source``: "6B" (Wikipedia + Gigaword) or "twitter" (Twitter 27B, used by StockNet)."""
     d = C.cache_dir("glove")
-    txt = d / "glove.6B.50d.txt"
+    txt = d / ("glove.6B.50d.txt" if source == "6B" else "glove.twitter.27B.50d.txt")
     if not txt.exists():
         from huggingface_hub import hf_hub_download
         repo, fname, member = GLOVE_SOURCES[0]
+        if source == "twitter":
+            fname, member = "glove.twitter.27B.zip", "glove.twitter.27B.50d.txt"
         log(f"  downloading {fname} from huggingface.co/{repo} (once)")
         z = hf_hub_download(repo_id=repo, filename=fname, cache_dir=str(d / "hf"))
         with zipfile.ZipFile(z) as zf, zf.open(member) as src, open(txt, "wb") as dst:

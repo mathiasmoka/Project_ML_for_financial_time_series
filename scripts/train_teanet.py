@@ -28,13 +28,21 @@ ap.add_argument("--threads", type=int, default=8)
 ap.add_argument("--text-field", default="headline", choices=["headline", "headline_lead"])
 ap.add_argument("--name", default=None)
 ap.add_argument("--patience", type=int, default=3)
+ap.add_argument("--glove", default=None, choices=["6B", "twitter"])
+ap.add_argument("--stocknet-protocol", action="store_true",
+                help="StockNet DataPipe protocol: variable length T (trading days in [td-4, td]), only "
+                     "samples with tweets on every day, sign auxiliary labels, message vector at the stock "
+                     "symbol, input dropout 0.3")
 ap.add_argument("--dataset", default="mtn", choices=experiment.DATASET_CHOICES,
                 help="mtn = MT Newswires (default); bigdata22 / acl18 / cikm18 = public tweet benchmarks")
-ap.add_argument("--tweet-rule", default="calendar", choices=["calendar", "strict"],
-                help="external datasets only: tweet day -> slot rule (see external/stocknet_format.py)")
+ap.add_argument("--tweet-rule", default="calendar", choices=["calendar", "strict", "paper", "stocknet"],
+                help="SLOT datasets: tweet day -> slot rule (calendar/strict); --dataset stocknet: price "
+                     "feature set (paper = eq. 10-11, stocknet = StockNet preprocessed); default paper")
 ap.add_argument("--sanity-same-day-text", action="store_true",
                 help="LOOK-AHEAD diagnostic: feed same-day news to check the text pipeline; never a model")
 a = ap.parse_args()
+if a.dataset == "stocknet" and a.tweet_rule in ("calendar", "strict"):
+    a.tweet_rule = "paper"
 
 name = a.name or "teanet" + ("_wo_text" if a.no_text else "") + ("_wo_price" if a.no_price else "")
 if a.sanity_same_day_text:
@@ -43,15 +51,19 @@ if a.decay_steps != 100 and not a.name:
     name += f"_decay{a.decay_steps}"
 ns = experiment.tag(a.dataset, a.tweet_rule)
 samples = experiment.load_samples(ds=a.dataset, tweet_rule=a.tweet_rule)
-md = experiment.load_model_data(a.text_field, ds=a.dataset, tweet_rule=a.tweet_rule)
+md = experiment.load_model_data(a.text_field, ds=a.dataset, tweet_rule=a.tweet_rule, glove=a.glove)
+sn = dict(variable_length=True, require_eligible=True, aux_labels="sign", msg_pool="target", input_dropout=0.3) \
+    if a.stocknet_protocol else {}
+if a.stocknet_protocol and not a.name:
+    name += "_snproto"
 for seed in a.seeds:
     t0 = time.time()
     cfg = TR.TrainConfig(seed=seed, use_text=not a.no_text, use_price=not a.no_price, max_epochs=a.max_epochs,
                          threads=a.threads, text_offset=1 if a.sanity_same_day_text else 0,
-                         decay_steps=a.decay_steps, patience=a.patience)
+                         decay_steps=a.decay_steps, patience=a.patience, **sn)
     print(f"== {name} seed {seed} [{ns}]")
     model, info = TR.train(md, samples, cfg)
-    pred = TR.predict_samples(model, md, samples, text_offset=cfg.text_offset)
+    pred = TR.predict_samples(model, md, samples, text_offset=cfg.text_offset, variable_length=cfg.variable_length)
     evaluation.save_predictions(pred, name, seed, ns=ns)
     info["minutes"] = round((time.time() - t0) / 60, 1)
     info["dataset"] = ns

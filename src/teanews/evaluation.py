@@ -139,6 +139,11 @@ def evaluate(pred: pd.DataFrame, samples: pd.DataFrame, split: str = "test", ohl
     lab = df[df["labelled"]]
     out["labelled"] = classification_metrics(lab["label"], lab["p_up"])
     out["labelled"].update(bootstrap_by_date(lab, n_boot=n_boot))
+    if "eligible" in lab:  # StockNet protocol: samples with tweets on every day of the window
+        el = lab[lab["eligible"]]
+        if len(el):
+            out["labelled_eligible"] = classification_metrics(el["label"], el["p_up"])
+            out["labelled_eligible"].update(bootstrap_by_date(el, n_boot=n_boot))
     out["all_days_direction"] = classification_metrics((df["ret"] > 0).astype(int), df["p_up"])
     out["by_year"] = {int(y): classification_metrics(g["label"], g["p_up"]) for y, g in lab.groupby(lab["date"].dt.year)}
     out["by_text"] = {("with_text" if k else "without_text"): classification_metrics(g["label"], g["p_up"])
@@ -163,7 +168,10 @@ def summarize_runs(results: dict[str, list[dict]]) -> pd.DataFrame:
         dacc, _ = stat(lambda r: r["all_days_direction"]["accuracy"])
         shp, _ = stat(lambda r: r.get("trading", {}).get("sharpe", np.nan))
         ann, _ = stat(lambda r: r.get("trading", {}).get("ann_return", np.nan))
+        el_acc, _ = stat(lambda r: r.get("labelled_eligible", {}).get("accuracy", np.nan))
+        el_mcc, _ = stat(lambda r: r.get("labelled_eligible", {}).get("mcc", np.nan))
         rows.append({"model": model, "runs": len(runs), "accuracy": acc, "accuracy_sd": acc_sd, "mcc": mcc,
+                     "accuracy_eligible": el_acc, "mcc_eligible": el_mcc,
                      "mcc_sd": mcc_sd, "auc": auc, "all_days_accuracy": dacc, "trading_ann_return": ann,
                      "trading_sharpe": shp,
                      "mcc_ci95_first_run": runs[0]["labelled"]["mcc_ci95"]})
@@ -182,10 +190,14 @@ def write_report(results: dict[str, list[dict]], out_dir: Path, split: str) -> p
     table = summarize_runs(results)
     (out_dir / f"metrics_{split}.json").write_text(json.dumps(results, indent=1, default=float))
     fmt = table.copy()
-    for c in ["accuracy", "accuracy_sd", "all_days_accuracy"]:
-        fmt[c] = (100 * fmt[c]).map("{:.2f}".format)
-    for c in ["mcc", "mcc_sd", "auc", "trading_sharpe"]:
-        fmt[c] = fmt[c].map("{:.4f}".format)
+    if fmt["accuracy_eligible"].isna().all():
+        fmt = fmt.drop(columns=["accuracy_eligible", "mcc_eligible"])
+    for c in ["accuracy", "accuracy_sd", "all_days_accuracy", "accuracy_eligible"]:
+        if c in fmt:
+            fmt[c] = (100 * fmt[c]).map("{:.2f}".format)
+    for c in ["mcc", "mcc_sd", "auc", "trading_sharpe", "mcc_eligible"]:
+        if c in fmt:
+            fmt[c] = fmt[c].map("{:.4f}".format)
     fmt["trading_ann_return"] = (100 * fmt["trading_ann_return"]).map("{:.1f} %".format)
     fmt["mcc_ci95_first_run"] = fmt["mcc_ci95_first_run"].map(lambda v: f"[{v[0]:.3f}, {v[1]:.3f}]")
     md = [f"# Model comparison ({split} split)", "",

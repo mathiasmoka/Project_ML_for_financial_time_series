@@ -37,6 +37,8 @@ class ModelData:
     lengths: np.ndarray        # [M] int16
     embeddings: np.ndarray     # [V, 50] float32
     stats: dict = field(default_factory=dict)
+    ret: np.ndarray | None = None       # [S, J] float32 movement (for sign auxiliary labels)
+    ss_index: np.ndarray | None = None  # [M] int16 position of the stock symbol in each message
 
     @property
     def n_vocab(self) -> int:
@@ -44,7 +46,12 @@ class ModelData:
 
 
 def build_model_data(panel: pd.DataFrame, messages: pd.DataFrame, cal: pd.DataFrame,
-                     text_field: str = "headline", log=print) -> ModelData:
+                     text_field: str = "headline", log=print, glove: str = "6B",
+                     msg_select: str = "last") -> ModelData:
+    """``text_field``: "headline" (regex tokenisation, MT Newswires), "headline_lead", or "tokens"
+    (messages already tokenised, with an ``ss_index`` column: StockNet). ``glove``: "6B" (Wikipedia)
+    or "twitter" (GloVe Twitter 27B, StockNet's choice). ``msg_select``: keep the "last" (most
+    recent) or the "first" (StockNet: earliest files first) MAX_MESSAGES per stock and slot."""
     t0 = time.time()
     sessions = pd.DatetimeIndex(cal["session"]).sort_values()
     tickers = np.array(sorted(panel["ticker"].unique()))
@@ -58,19 +65,30 @@ def build_model_data(panel: pd.DataFrame, messages: pd.DataFrame, cal: pd.DataFr
     price[si, ji] = p[["pa_close", "pa_high", "pa_low"]].fillna(0.0).to_numpy(np.float32)
     label = np.full((S, J), np.nan, dtype=np.float32)
     label[si, ji] = p["label"].to_numpy(np.float32)
+    ret = np.full((S, J), np.nan, dtype=np.float32)
+    ret[si, ji] = p["ret"].to_numpy(np.float32)
 
     # messages: slot in the calendar, most recent MAX_MESSAGES per (stock, slot)
     m = messages.dropna(subset=["slot"])
     m = m[m["ticker"].isin(tickers) & m["slot"].isin(sessions)].copy()
-    text = m[text_field].fillna("") if text_field == "headline" else (m["headline"].fillna("") + " . " + m["body_lead"].fillna(""))
-    m["toks"] = [V.tokenize(t, tk) for t, tk in zip(text, m["ticker"])]
+    if text_field == "tokens":
+        m["toks"] = m["tokens"].map(lambda t: [str(w).lower() for w in list(t)[:C.MAX_WORDS]])
+        m["ssi"] = m["ss_index"].astype(int)
+    else:
+        text = m[text_field].fillna("") if text_field == "headline" else (m["headline"].fillna("") + " . " + m["body_lead"].fillna(""))
+        m["toks"] = [V.tokenize(t, tk) for t, tk in zip(text, m["ticker"])]
+        m["ssi"] = m["toks"].map(lambda t: t.index("<tgt>") if "<tgt>" in t else len(t) - 1)
     m = m[m["toks"].str.len() > 0]
     m = m.sort_values(["ticker", "slot", "release_time"])
-    m = m.groupby(["ticker", "slot"], sort=False).tail(C.MAX_MESSAGES)
+    g = m.groupby(["ticker", "slot"], sort=False)
+    m = g.head(C.MAX_MESSAGES) if msg_select == "first" else g.tail(C.MAX_MESSAGES)
     m = m.sort_values(["ticker", "slot", "release_time"]).reset_index(drop=True)
     log(f"  tokenised {len(m):,} messages in {time.time() - t0:.0f}s")
 
-    glove = V.load_glove(wanted=set(t for toks in m["toks"] for t in toks), log=log)
+    glove_vecs = V.load_glove(wanted=set(V.glove_key(t, glove) for toks in m["toks"] for t in toks), log=log,
+                              source=glove)
+    glove = {w: glove_vecs[V.glove_key(w, glove)] for toks in m["toks"] for w in toks
+             if V.glove_key(w, glove) in glove_vecs}
     stoi, emb, vstats = V.build_vocab(m["toks"], glove)
     M = len(m)
     tokens = np.zeros((M, C.MAX_WORDS), dtype=np.int32)
@@ -87,17 +105,21 @@ def build_model_data(panel: pd.DataFrame, messages: pd.DataFrame, cal: pd.DataFr
     uniq, first, counts = np.unique(key, return_index=True, return_counts=True)
     day_start.flat[uniq] = first
     day_count.flat[uniq] = counts
+    ssi = np.minimum(m["ssi"].to_numpy(), np.maximum(lengths.astype(int) - 1, 0)).astype(np.int16)
     stats = dict(vstats, n_messages=int(M), mean_len=float(lengths.mean()), text_field=text_field,
-                 build_seconds=round(time.time() - t0, 1))
-    log(f"  vocab {stats['vocab_size']:,} words, GloVe token coverage {stats['token_coverage']:.3f}")
-    return ModelData(tickers, sessions.to_numpy(), price, label, day_start, day_count, tokens, lengths, emb, stats)
+                 glove=glove, msg_select=msg_select, build_seconds=round(time.time() - t0, 1))
+    log(f"  vocab {stats['vocab_size']:,} words, GloVe ({glove}) token coverage {stats['token_coverage']:.3f}")
+    return ModelData(tickers, sessions.to_numpy(), price, label, day_start, day_count, tokens, lengths, emb, stats,
+                     ret=ret, ss_index=ssi)
 
 
 def save(md: ModelData, name: str) -> None:
     d = C.cache_dir("model_data")
     np.savez_compressed(d / f"{name}.npz", tickers=md.tickers, sessions=md.sessions.astype("datetime64[ns]"),
                         price=md.price, label=md.label, day_start=md.day_start, day_count=md.day_count,
-                        tokens=md.tokens, lengths=md.lengths, embeddings=md.embeddings)
+                        tokens=md.tokens, lengths=md.lengths, embeddings=md.embeddings,
+                        **({"ret": md.ret} if md.ret is not None else {}),
+                        **({"ss_index": md.ss_index} if md.ss_index is not None else {}))
     (d / f"{name}.json").write_text(json.dumps(md.stats, indent=1))
 
 
@@ -109,7 +131,9 @@ def load(name: str) -> ModelData | None:
     z = np.load(f, allow_pickle=False)
     stats = json.loads((d / f"{name}.json").read_text())
     return ModelData(z["tickers"], z["sessions"], z["price"], z["label"], z["day_start"], z["day_count"],
-                     z["tokens"], z["lengths"], z["embeddings"], stats)
+                     z["tokens"], z["lengths"], z["embeddings"], stats,
+                     ret=z["ret"] if "ret" in z.files else None,
+                     ss_index=z["ss_index"] if "ss_index" in z.files else None)
 
 
 def sample_positions(md: ModelData, samples: pd.DataFrame) -> tuple[np.ndarray, np.ndarray]:
@@ -120,20 +144,42 @@ def sample_positions(md: ModelData, samples: pd.DataFrame) -> tuple[np.ndarray, 
 
 
 def make_batch(md: ModelData, s: np.ndarray, j: np.ndarray, T: int = C.LAG_DAYS, with_text: bool = True,
-               text_offset: int = 0) -> dict:
+               text_offset: int = 0, lengths: np.ndarray | None = None, aux_labels: str = "masked") -> dict:
     """Numpy batch for B samples (stock s[b], target session j[b]).
+
+    Fixed length (``lengths=None``, MT Newswires default): positions are the T sessions ending at j,
+    the target is the last one. Variable length (StockNet): sample b uses ``lengths[b]`` positions,
+    LEFT-aligned in a [B, T] array (padding after), the target at index lengths[b] - 1; the batch then
+    carries ``lengths``. ``aux_labels``: "masked" (paper thresholds, dead band = NaN) or "sign"
+    (StockNet: any positive movement = rise) for the auxiliary positions; the target always uses the
+    thresholded label.
 
     ``text_offset=1`` is a deliberate LOOK-AHEAD diagnostic only: each position then reads the news
     slot of the very session whose movement it predicts (same-day news), to check that the text
     pipeline can extract signal at all. Never use it for a reported model."""
     B = len(s)
-    pos = j[:, None] - T + np.arange(1, T + 1)[None, :]      # movement sessions of positions 1..T
+    if lengths is None:
+        L_b = np.full(B, T, dtype=np.int64)
+    else:
+        L_b = np.minimum(np.asarray(lengths, dtype=np.int64), T)
+    k = np.arange(T)[None, :]
+    valid = k < L_b[:, None]                                 # [B, T]
+    pos = np.where(valid, j[:, None] - L_b[:, None] + 1 + k, j[:, None])  # movement sessions
     info = pos - 1                                           # information sessions
-    batch = {"price": md.price[s[:, None], info],            # [B, T, 3]
-             "labels": md.label[s[:, None], pos]}            # [B, T]  (last = target)
+    price = md.price[s[:, None], info] * valid[..., None]
+    lab = md.label[s[:, None], pos].copy()
+    if aux_labels == "sign" and md.ret is not None:
+        r = md.ret[s[:, None], pos]
+        sign = np.where(np.isnan(r), np.nan, (r > 1e-7).astype(np.float32))
+        is_target = k == (L_b[:, None] - 1)
+        lab = np.where(is_target, lab, sign)
+    lab = np.where(valid, lab, np.nan).astype(np.float32)
+    batch = {"price": price.astype(np.float32), "labels": lab}            # [B, T, 3], [B, T]
+    if lengths is not None:
+        batch["lengths"] = L_b
     if with_text:
         tinfo = info + text_offset
-        cnt = md.day_count[s[:, None], tinfo].astype(np.int64)  # [B, T]
+        cnt = md.day_count[s[:, None], tinfo].astype(np.int64) * valid  # [B, T]
         start = md.day_start[s[:, None], tinfo]
         K = max(int(cnt.max()), 1)
         bb, tt = np.nonzero(cnt)
@@ -144,6 +190,8 @@ def make_batch(md: ModelData, s: np.ndarray, j: np.ndarray, T: int = C.LAG_DAYS,
         m_idx = np.repeat(start[bb, tt], rep) + k_idx
         L = max(int(md.lengths[m_idx].max()) if len(m_idx) else 1, 1)
         batch.update(tokens=md.tokens[m_idx, :L], msg_b=b_idx, msg_t=t_idx, msg_k=k_idx, K=K)
+        if md.ss_index is not None:
+            batch["ss_index"] = np.minimum(md.ss_index[m_idx].astype(np.int64), L - 1)
     return batch
 
 

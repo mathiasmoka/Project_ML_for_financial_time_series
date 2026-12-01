@@ -48,6 +48,12 @@ class TrainConfig:
     threads: int = 8
     eval_batch_size: int = 256
     text_offset: int = 0          # 1 = same-day text: look-ahead sanity check only (see data.make_batch)
+    # StockNet-faithful options (defaults = MT Newswires behaviour)
+    variable_length: bool = False  # use samples["T"] (trading days in [td-4, td]) as sequence length
+    require_eligible: bool = False  # keep only samples["eligible"] (every position has >= 1 message)
+    aux_labels: str = "masked"     # "masked" (dead band NaN) or "sign" (StockNet auxiliary labels)
+    msg_pool: str = "mean"         # "mean" or "target" (encoder output at the stock-symbol position)
+    input_dropout: float = 0.0     # StockNet: 0.3
 
 
 def set_seed(seed: int) -> None:
@@ -57,12 +63,13 @@ def set_seed(seed: int) -> None:
 
 
 def predict(model: TEANet, md: D.ModelData, s: np.ndarray, j: np.ndarray, bs: int = 256,
-            text_offset: int = 0) -> np.ndarray:
+            text_offset: int = 0, lengths: np.ndarray | None = None) -> np.ndarray:
     model.eval()
     out = np.empty(len(s), dtype=np.float32)
     with torch.no_grad():
         for a in range(0, len(s), bs):
-            b = D.make_batch(md, s[a:a + bs], j[a:a + bs], with_text=model.use_text, text_offset=text_offset)
+            b = D.make_batch(md, s[a:a + bs], j[a:a + bs], with_text=model.use_text, text_offset=text_offset,
+                             lengths=None if lengths is None else lengths[a:a + bs])
             logits = model(to_torch(b))["logits"]
             out[a:a + bs] = torch.softmax(logits, -1)[:, 1].numpy()
     return out
@@ -77,15 +84,19 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
     """Train on labelled train samples, early-stop on labelled validation samples."""
     set_seed(cfg.seed)
     torch.set_num_threads(cfg.threads)
-    tr = samples[(samples["split"] == "train") & samples["labelled"]]
-    va = samples[(samples["split"] == "validation") & samples["labelled"]]
+    keep = samples["labelled"] & (samples["eligible"] if cfg.require_eligible and "eligible" in samples else True)
+    tr = samples[(samples["split"] == "train") & keep]
+    va = samples[(samples["split"] == "validation") & keep]
     s_tr, j_tr = D.sample_positions(md, tr)
     s_va, j_va = D.sample_positions(md, va)
+    L_tr = tr["T"].to_numpy() if cfg.variable_length else None
+    L_va = va["T"].to_numpy() if cfg.variable_length else None
     y_va = va["label"].to_numpy().astype(int)
 
     model = TEANet(md.embeddings, d_model=cfg.d_model, n_heads=cfg.n_heads, d_ff=cfg.d_ff, n_layers=cfg.n_layers,
                    dropout=cfg.dropout, hidden=cfg.hidden, d_att=cfg.d_att, use_text=cfg.use_text,
-                   use_price=cfg.use_price, train_embeddings=cfg.train_embeddings)
+                   use_price=cfg.use_price, train_embeddings=cfg.train_embeddings, msg_pool=cfg.msg_pool,
+                   input_dropout=cfg.input_dropout)
     params = [p for p in model.parameters() if p.requires_grad]
     opt = torch.optim.Adam(params, lr=cfg.lr)
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: cfg.decay_rate ** (step / cfg.decay_steps))
@@ -99,8 +110,9 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
         t0, order, losses = time.time(), rng.permutation(len(s_tr)), []
         for a in range(0, len(order), cfg.batch_size):
             idx = order[a:a + cfg.batch_size]
-            b = to_torch(D.make_batch(md, s_tr[idx], j_tr[idx], with_text=cfg.use_text, text_offset=cfg.text_offset))
-            loss, parts = teanet_loss(model(b), b["labels"], cfg.alpha_aux)
+            b = to_torch(D.make_batch(md, s_tr[idx], j_tr[idx], with_text=cfg.use_text, text_offset=cfg.text_offset,
+                                      lengths=None if L_tr is None else L_tr[idx], aux_labels=cfg.aux_labels))
+            loss, parts = teanet_loss(model(b), b["labels"], cfg.alpha_aux, b.get("lengths"))
             opt.zero_grad()
             loss.backward()
             if cfg.grad_clip:
@@ -109,7 +121,7 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
             sched.step()
             step += 1
             losses.append(float(loss.detach()))
-        p_va = predict(model, md, s_va, j_va, cfg.eval_batch_size, cfg.text_offset)
+        p_va = predict(model, md, s_va, j_va, cfg.eval_batch_size, cfg.text_offset, L_va)
         rec = {"epoch": epoch, "steps": step, "lr": opt.param_groups[0]["lr"], "train_loss": float(np.mean(losses)),
                "seconds": round(time.time() - t0, 1), **_val_scores(p_va, y_va)}
         history.append(rec)
@@ -132,11 +144,12 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
 
 
 def predict_samples(model: TEANet, md: D.ModelData, samples: pd.DataFrame, splits=("validation", "test"),
-                    text_offset: int = 0) -> pd.DataFrame:
+                    text_offset: int = 0, variable_length: bool = False) -> pd.DataFrame:
     """p_up for every sample (labelled or not) of the given splits."""
     s = samples[samples["split"].isin(splits)]
     si, sj = D.sample_positions(md, s)
-    return s[["ticker", "date"]].assign(p_up=predict(model, md, si, sj, text_offset=text_offset))
+    L = s["T"].to_numpy() if variable_length else None
+    return s[["ticker", "date"]].assign(p_up=predict(model, md, si, sj, text_offset=text_offset, lengths=L))
 
 
 def model_dir() -> Path:
