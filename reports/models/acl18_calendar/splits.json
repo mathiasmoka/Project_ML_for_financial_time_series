@@ -1,0 +1,67 @@
+{
+ "dataset": "acl18",
+ "tweet_rule": "calendar",
+ "splits": {
+  "train": [
+   "2014-01-01",
+   "2015-07-31"
+  ],
+  "validation": [
+   "2015-08-01",
+   "2015-09-30"
+  ],
+  "test": [
+   "2015-10-01",
+   "2015-12-31"
+  ]
+ },
+ "summary": [
+  {
+   "split": "train",
+   "from": "2014-01-01",
+   "to": "2015-07-31",
+   "sessions": 398,
+   "stocks": 87,
+   "samples_all": 34626,
+   "samples_labelled": 20781,
+   "labelled_share": 0.6001559521746664,
+   "up_share_labelled": 0.4958856647899524,
+   "with_text_labelled": 0.7502045137385112
+  },
+  {
+   "split": "validation",
+   "from": "2015-08-01",
+   "to": "2015-09-30",
+   "sessions": 42,
+   "stocks": 87,
+   "samples_all": 3654,
+   "samples_labelled": 2555,
+   "labelled_share": 0.6992337164750958,
+   "up_share_labelled": 0.4457925636007828,
+   "with_text_labelled": 0.7992172211350294
+  },
+  {
+   "split": "test",
+   "from": "2015-10-01",
+   "to": "2015-12-31",
+   "sessions": 64,
+   "stocks": 87,
+   "samples_all": 5568,
+   "samples_labelled": 3720,
+   "labelled_share": 0.6681034482758621,
+   "up_share_labelled": 0.5129032258064516,
+   "with_text_labelled": 0.7674731182795699
+  }
+ ],
+ "build": {
+  "dataset": "acl18",
+  "tweet_rule": "calendar",
+  "stocks": 87,
+  "sessions": 514,
+  "first_session": "2013-12-17",
+  "last_session": "2015-12-31",
+  "tweets": 106338,
+  "label_check_vs_file": 0.989221342636075,
+  "build_seconds": 1.6
+ }
+}

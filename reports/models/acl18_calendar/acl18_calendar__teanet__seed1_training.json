@@ -1,0 +1,105 @@
+{
+ "config": {
+  "seed": 1,
+  "batch_size": 32,
+  "lr": 0.001,
+  "decay_rate": 0.96,
+  "decay_steps": 100,
+  "max_epochs": 15,
+  "patience": 5,
+  "alpha_aux": 0.5,
+  "grad_clip": 5.0,
+  "use_text": true,
+  "use_price": true,
+  "d_model": 50,
+  "n_heads": 5,
+  "d_ff": 200,
+  "n_layers": 1,
+  "dropout": 0.1,
+  "hidden": 100,
+  "d_att": 100,
+  "train_embeddings": false,
+  "threads": 2,
+  "eval_batch_size": 256,
+  "text_offset": 0
+ },
+ "n_params": 131308,
+ "history": [
+  {
+   "epoch": 1,
+   "steps": 650,
+   "lr": 0.0007669428707775935,
+   "train_loss": 0.8891341809126047,
+   "seconds": 243.9,
+   "val_accuracy": 0.48610567514677105,
+   "val_mcc": -0.024677953734159687
+  },
+  {
+   "epoch": 2,
+   "steps": 1300,
+   "lr": 0.0005882013670365765,
+   "train_loss": 0.8843742434795087,
+   "seconds": 255.5,
+   "val_accuracy": 0.5557729941291585,
+   "val_mcc": 0.029980405941578574
+  },
+  {
+   "epoch": 3,
+   "steps": 1950,
+   "lr": 0.0004511168450303368,
+   "train_loss": 0.8813140182311718,
+   "seconds": 254.8,
+   "val_accuracy": 0.4774951076320939,
+   "val_mcc": -0.028016596055262754
+  },
+  {
+   "epoch": 4,
+   "steps": 2600,
+   "lr": 0.00034598084818369723,
+   "train_loss": 0.8794218208239629,
+   "seconds": 256.4,
+   "val_accuracy": 0.44344422700587083,
+   "val_mcc": -0.034191811729767464
+  },
+  {
+   "epoch": 5,
+   "steps": 3250,
+   "lr": 0.0002653475449400715,
+   "train_loss": 0.8726502590913039,
+   "seconds": 256.4,
+   "val_accuracy": 0.47162426614481406,
+   "val_mcc": -0.00743808602706583
+  },
+  {
+   "epoch": 6,
+   "steps": 3900,
+   "lr": 0.0002035064078701249,
+   "train_loss": 0.8702839205815242,
+   "seconds": 259.3,
+   "val_accuracy": 0.48297455968688846,
+   "val_mcc": -0.027771958247909238
+  },
+  {
+   "epoch": 7,
+   "steps": 4550,
+   "lr": 0.00015607778867354944,
+   "train_loss": 0.8656022050747505,
+   "seconds": 254.8,
+   "val_accuracy": 0.5232876712328767,
+   "val_mcc": 0.011600683066862058
+  }
+ ],
+ "best_epoch": 2,
+ "best_val_mcc": 0.029980405941578574,
+ "data_stats": {
+  "vocab_size": 30649,
+  "distinct_tokens": 47483,
+  "token_coverage": 0.91835006586316,
+  "n_messages": 93056,
+  "mean_len": 19.505749226272354,
+  "text_field": "headline",
+  "build_seconds": 1.7
+ },
+ "minutes": 30.3,
+ "dataset": "acl18_calendar"
+}

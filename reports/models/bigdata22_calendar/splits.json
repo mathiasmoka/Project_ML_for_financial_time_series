@@ -1,0 +1,67 @@
+{
+ "dataset": "bigdata22",
+ "tweet_rule": "calendar",
+ "splits": {
+  "train": [
+   "2019-07-05",
+   "2020-03-31"
+  ],
+  "validation": [
+   "2020-04-01",
+   "2020-04-30"
+  ],
+  "test": [
+   "2020-05-01",
+   "2020-06-30"
+  ]
+ },
+ "summary": [
+  {
+   "split": "train",
+   "from": "2019-07-05",
+   "to": "2020-03-31",
+   "sessions": 187,
+   "stocks": 50,
+   "samples_all": 9350,
+   "samples_labelled": 6197,
+   "labelled_share": 0.6627807486631015,
+   "up_share_labelled": 0.5037921574955624,
+   "with_text_labelled": 0.9223817976440213
+  },
+  {
+   "split": "validation",
+   "from": "2020-04-01",
+   "to": "2020-04-30",
+   "sessions": 21,
+   "stocks": 50,
+   "samples_all": 1050,
+   "samples_labelled": 926,
+   "labelled_share": 0.8819047619047619,
+   "up_share_labelled": 0.5345572354211663,
+   "with_text_labelled": 0.9481641468682506
+  },
+  {
+   "split": "test",
+   "from": "2020-05-01",
+   "to": "2020-06-30",
+   "sessions": 42,
+   "stocks": 50,
+   "samples_all": 2100,
+   "samples_labelled": 1681,
+   "labelled_share": 0.8004761904761905,
+   "up_share_labelled": 0.529446757882213,
+   "with_text_labelled": 0.9226650803093397
+  }
+ ],
+ "build": {
+  "dataset": "bigdata22",
+  "tweet_rule": "calendar",
+  "stocks": 50,
+  "sessions": 260,
+  "first_session": "2019-06-20",
+  "last_session": "2020-06-30",
+  "tweets": 275120,
+  "label_check_vs_file": 1.0,
+  "build_seconds": 2.7
+ }
+}
