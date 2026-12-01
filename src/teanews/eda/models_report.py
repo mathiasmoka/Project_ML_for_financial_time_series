@@ -159,7 +159,7 @@ def fig_curves(trains: dict, models: list[str], key: str, ytitle: str, fmt: str 
 
 
 def fig_lr(trains: dict):
-    f = _fig(height=300, xaxis_title="epoch", yaxis_title="learning rate at the end of the epoch", yaxis_type="log")
+    f = _fig(height=300, xaxis_title="epoch", yaxis_title="learning rate", yaxis_type="log", yaxis_tickformat=".0e")
     for c, model in zip([BLUE, ORANGE], ["teanet", "teanet_decay600"]):
         runs = trains.get(model, {})
         if runs:
@@ -207,6 +207,7 @@ def fig_seed_dots(rows: list[tuple[str, list[float]]], xtitle: str, ref: float |
 
 # --- page ---------------------------------------------------------------------------------------
 EXTRA_CSS = """
+.card .js-plotly-plot,.card .plotly-graph-div{max-width:100%}
 .flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 4px}
 .flow .box{background:#f3f7fd;border:1px solid #cfe0f6;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.35}
 .flow .box b{display:block;font-size:13.5px}.flow .arr{color:#666;font-size:18px}
@@ -248,11 +249,11 @@ def render(data: dict) -> str:
     # ---- set-up tables
     split_rows = []
     for sub, d in ds.items():
-        sp = d.get("splits") or {}
+        sp = d.get("splits") or (ds.get("stocknet_paper", {}).get("splits") if sub.startswith("stocknet") else None) or {}
         summ = {r["split"]: r for r in sp.get("summary", [])}
         te = summ.get("test", {})
-        split_rows.append({"dataset": SHORT[sub], "train": f"{summ.get('train', {}).get('from', '')} → {summ.get('train', {}).get('to', '')}",
-                           "test": f"{te.get('from', '')} → {te.get('to', '')}",
+        split_rows.append({"dataset": SHORT[sub], "train": f"{summ.get('train', {}).get('from', '')[:7]} → {summ.get('train', {}).get('to', '')[:7]}",
+                           "test": f"{te.get('from', '')[:7]} → {te.get('to', '')[:7]}",
                            "labelled train": summ.get("train", {}).get("samples_labelled", np.nan),
                            "labelled test": te.get("samples_labelled", np.nan),
                            "test up share": te.get("up_share_labelled", np.nan)})
@@ -315,7 +316,7 @@ def render(data: dict) -> str:
                  f"TEANet beats the best constant prediction only in {', '.join(map(str, beats))}, by less than seed noise.")
     sharpe_models = [m for m in ["teanet", "teanet_decay600", "logistic_price", "majority"] if m in S_mtn.index]
     f_sharpe = fig_bars([MODEL_NAMES[m].replace("Majority class", "Always long (majority)") for m in sharpe_models],
-                        [S_mtn.loc[m, "sharpe"] for m in sharpe_models], "annualised Sharpe (paper's trading rule)", ".2f",
+                        [S_mtn.loc[m, "sharpe"] for m in sharpe_models], "annualised Sharpe", ".2f",
                         colors=[BLUE, BLUE, ORANGE, GRAY][:len(sharpe_models)])
     sanity_rows = []
     if mtn.get("sanity_test"):
@@ -332,12 +333,21 @@ def render(data: dict) -> str:
         eda = data["eda_stocknet"] or {}
         diag = eda.get("diagnostics", {})
         dnames = list(diag)
-        f_eda = fig_bars([n.replace(" (slot td-1)", "").replace("tfidf_", "TF-IDF ").replace("_", " ") for n in dnames],
-                         [diag[n]["test"]["auc"] or 0.5 for n in dnames], "test AUC (0.5 = no signal)", ".3f",
-                         colors=[RED if n.startswith("LOOKAHEAD") else (GRAY if n == "majority" else ORANGE) for n in dnames],
-                         height=340)
-        f_eda.add_hline(y=0.5, line=dict(color=AXIS, width=1))
-        f_eda.update_layout(yaxis_range=[0.4, 0.6], xaxis=dict(tickangle=-20))
+        pretty = {"majority": "Majority class", "logistic_price_5d": "Prices (5 days), logistic",
+                  "tfidf_tweets_last_day (slot td-1)": "Tweets of the previous day, TF-IDF",
+                  "tfidf_tweets_last_day_before_close (td-1, <16:00 NY)": "Previous-day tweets before the close",
+                  "tfidf_tweets_last_day + price": "Previous-day tweets + prices",
+                  "LOOKAHEAD tfidf_tweets_same_day (slot td)": "Same-day tweets (look-ahead)"}
+        labs = [pretty.get(n, n) for n in dnames][::-1]
+        vals = [diag[n]["test"]["auc"] or 0.5 for n in dnames][::-1]
+        cols = [RED if n.startswith("LOOKAHEAD") else (GRAY if n == "majority" else ORANGE) for n in dnames][::-1]
+        f_eda = _fig(height=330, margin=dict(l=230, r=40, t=20, b=50), xaxis_title="test AUC (0.5 = no signal)",
+                     xaxis_range=[0.4, 0.6])
+        f_eda.add_trace(go.Bar(x=vals, y=labs, orientation="h", marker=dict(color=cols, cornerradius=4),
+                               text=[f"{v:.3f}" for v in vals], textposition="outside", textfont=dict(color=TEXT2, size=11),
+                               cliponaxis=False, hovertemplate="%{y}: %{x:.3f}<extra></extra>"))
+        f_eda.add_vline(x=0.5, line=dict(color=AXIS, width=1))
+        f_eda.update_layout(xaxis=dict(showgrid=True, gridcolor=GRID), yaxis=dict(showgrid=False))
         reg = eda.get("regime", {})
         months = eda.get("test_by_month", {})
         lab_x = [f"{k} (eligible)" for k in reg] + [f"test {m}" for m in months]
@@ -349,7 +359,7 @@ def render(data: dict) -> str:
         f_diag = None
         if diag_runs:
             h = diag_runs[sorted(diag_runs)[0]]["history"]
-            f_diag = _fig(height=340, xaxis_title="epoch", yaxis_title="test accuracy (StockNet, 3,720 samples)",
+            f_diag = _fig(height=340, xaxis_title="epoch", yaxis_title="test accuracy",
                           yaxis_tickformat=".0%", yaxis_range=[0.45, 0.68])
             f_diag.add_trace(_line([x["epoch"] for x in h], [x["test_accuracy"] for x in h], "TEANet, test accuracy at each epoch",
                                    BLUE, mode="lines+markers", hover="epoch %{x}: %{y:.2%}<extra></extra>"))
@@ -386,8 +396,10 @@ def render(data: dict) -> str:
                                "MCC ± sd": r["mcc_sd"], "eligible subset acc.": r["el_acc"]})
         sn_tab.append({"configuration": "TEANet paper (Table 2)", "accuracy": PAPER_ACC, "± sd": np.nan, "MCC": PAPER_MCC,
                        "MCC ± sd": np.nan, "eligible subset acc.": np.nan})
-        sn_tab.append({"configuration": "StockNet paper / SLOT re-run of StockNet", "accuracy": STOCKNET_PUB[0], "± sd": np.nan,
+        sn_tab.append({"configuration": "StockNet, as reported in TEANet's Table 2", "accuracy": STOCKNET_PUB[0], "± sd": np.nan,
                        "MCC": STOCKNET_PUB[1], "MCC ± sd": np.nan, "eligible subset acc.": np.nan})
+        sn_tab.append({"configuration": "StockNet re-run by SLOT's authors (ACL18)", "accuracy": SLOT_STOCKNET_ACL18[0],
+                       "± sd": np.nan, "MCC": SLOT_STOCKNET_ACL18[1], "MCC ± sd": np.nan, "eligible subset acc.": np.nan})
         f3 = lambda v: "–" if (isinstance(v, float) and np.isnan(v)) else f"{v:.3f}"
         p2 = lambda v: "–" if (isinstance(v, float) and np.isnan(v)) else pct(v, 2)
         sn_html = table(pd.DataFrame(sn_tab), {"accuracy": p2, "± sd": p2, "MCC": f3, "MCC ± sd": f3, "eligible subset acc.": p2})
@@ -408,7 +420,7 @@ GloVe Twitter, 15 epochs). The sample set is <b>exactly the paper's</b>: {num(sa
 {card("Faithful configurations against the paper", f_sn, "Test MCC of each seed (dots) and their mean (diamond); dashed: the paper's MCC.",
       "All configurations stay within ±0.07 of zero; the best seeds (0.07) match StockNet's published MCC (0.08), not TEANet's 0.36.")}
 {card("Would picking the epoch on the TEST set reach 65 %?", f_diag, "Diagnostic run logging test accuracy at every epoch (never used for selection).",
-      f"No: the best of 15 epochs is {pct(diag_max)} — {pct(PAPER_ACC - diag_max)} below the paper. Even an optimistic evaluation protocol cannot explain the gap.") if f_diag is not None else ""}
+      f"No: the best of 15 epochs is {pct(diag_max)}, {100 * (PAPER_ACC - diag_max):.1f} points below the paper. Even an optimistic evaluation protocol cannot explain the gap.") if f_diag is not None else ""}
 </div>
 <div class="card" style="margin-top:16px"><h3>StockNet results (test, 3 seeds)</h3>{sn_html}
 <p class="take">With the paper's data, sample set and a faithful pipeline, TEANet reaches {pct(sn_main['acc'])} / MCC {sn_main['mcc']:.3f}
@@ -423,10 +435,11 @@ protocol, alignment, implementation detail); it is a discussion point for the re
         s = summarize(ds[sub]["test"]).set_index("model")
         for m in ["teanet", "teanet_wo_text", "logistic_price", "majority"]:
             if m in s.index:
-                bench_rows.append({"dataset": SHORT[sub], "model": MODEL_NAMES[m], "accuracy": s.loc[m, "acc"],
-                                   "± sd": s.loc[m, "acc_sd"], "MCC": s.loc[m, "mcc"], "test samples": s.loc[m, "n"]})
-    bench_html = table(pd.DataFrame(bench_rows), {"accuracy": pct, "± sd": lambda v: pct(v, 2), "MCC": lambda v: f"{v:.3f}",
-                                                  "test samples": num})
+                bench_rows.append({"dataset": SHORT[sub], "model": MODEL_NAMES[m],
+                                   "accuracy (± sd)": f"{pct(s.loc[m, 'acc'])} ± {100 * s.loc[m, 'acc_sd']:.1f}",
+                                   "MCC (± sd)": f"{s.loc[m, 'mcc']:.3f} ± {s.loc[m, 'mcc_sd']:.3f}",
+                                   "seeds": s.loc[m, "runs"], "test samples": s.loc[m, "n"]})
+    bench_html = table(pd.DataFrame(bench_rows), {"test samples": num})
     txt_rows = []
     for sub in ["acl18_calendar", "bigdata22_calendar"]:
         if sub in ds:
@@ -453,7 +466,8 @@ on validation MCC, 3 seeds per configuration.</p>
 <div class="card">{flow}</div>
 <div class="grid" style="margin-top:16px">
 <div class="card"><h3>Datasets and chronological splits</h3><p class="how">Labelled = movement outside the paper's ±0.5 % dead band.</p>
-{table(split_df, {"labelled train": num, "labelled test": num, "test up share": pct})}</div>
+{table(split_df, {"labelled train": lambda v: "–" if pd.isna(v) else num(v), "labelled test": lambda v: "–" if pd.isna(v) else num(v),
+                  "test up share": lambda v: "–" if pd.isna(v) else pct(v)})}</div>
 <div class="card"><h3>Evaluation protocol (all models)</h3><ul class="tight">
 <li><b>Accuracy and MCC</b> on labelled test samples (the paper's metrics); 95 % intervals by bootstrapping <i>dates</i>.</li>
 <li><b>References</b>: majority class (MCC = 0 by construction) and logistic regression on the lagged prices.</li>
@@ -498,9 +512,9 @@ every tweet as posted after the close. Ablation W/O text as in the paper's Table
 <div class="grid">
 {card("With and without text", f_txt, "Test MCC per seed (dots) and mean (diamond).",
       "Tweets do not add signal: removing the text changes nothing beyond seed noise.")}
-<div class="card"><h3>Benchmark results (test)</h3>{bench_html}
-<p class="take">Small test sets (1,681 and 3,720 samples) give MCC intervals of about ±0.1; still no configuration beats the majority class.</p></div>
 </div>
+<div class="card" style="margin-top:16px"><h3>Benchmark results (test)</h3>{bench_html}
+<p class="take">Small test sets (1,681 and 3,720 samples) give MCC intervals of about ±0.1; still no configuration beats the majority class.</p></div>
 
 <h2 id="conclusions">6 · Conclusions</h2>
 <div class="note"><ul class="tight">
@@ -518,5 +532,5 @@ every tweet as posted after the close. Ablation W/O text as in the paper's Table
 <li>MCC intervals: bootstrap over dates (first seed); mean ± sd over 3 seeds elsewhere. Licensed MT Newswires / S&amp;P data: aggregates only.</li>
 </ul></div>
 <footer>Generated {dt.datetime.now(dt.timezone.utc):%Y-%m-%d %H:%M} UTC · teanews package · TEANet: Zhang et al. (2022), Expert Systems with Applications 202, 117239.</footer>
-</div></body></html>"""
+</div><script>window.addEventListener("load",function(){{setTimeout(function(){{document.querySelectorAll(".js-plotly-plot").forEach(function(g){{Plotly.Plots.resize(g);}});}},150);}});</script></body></html>"""
     return page
