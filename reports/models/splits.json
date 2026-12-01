@@ -1,0 +1,54 @@
+{
+ "splits": {
+  "train": [
+   "2016-01-01",
+   "2022-12-31"
+  ],
+  "validation": [
+   "2023-01-01",
+   "2023-12-31"
+  ],
+  "test": [
+   "2024-01-01",
+   "2026-11-20"
+  ]
+ },
+ "summary": [
+  {
+   "split": "train",
+   "from": "2016-01-01",
+   "to": "2022-12-30",
+   "sessions": 1756,
+   "stocks": 100,
+   "samples_all": 175600,
+   "samples_labelled": 121509,
+   "labelled_share": 0.6919646924829157,
+   "up_share_labelled": 0.5154268408101458,
+   "with_text_labelled": 0.8630965607485865
+  },
+  {
+   "split": "validation",
+   "from": "2023-01-01",
+   "to": "2023-12-29",
+   "sessions": 250,
+   "stocks": 100,
+   "samples_all": 25000,
+   "samples_labelled": 17299,
+   "labelled_share": 0.69196,
+   "up_share_labelled": 0.5210705821145731,
+   "with_text_labelled": 0.8343256835655241
+  },
+  {
+   "split": "test",
+   "from": "2024-01-01",
+   "to": "2026-11-13",
+   "sessions": 699,
+   "stocks": 100,
+   "samples_all": 69850,
+   "samples_labelled": 49975,
+   "labelled_share": 0.7154617036506801,
+   "up_share_labelled": 0.5152976488244122,
+   "with_text_labelled": 0.8910855427713857
+  }
+ ]
+}

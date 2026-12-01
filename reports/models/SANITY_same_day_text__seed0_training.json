@@ -1,0 +1,68 @@
+{
+ "config": {
+  "seed": 0,
+  "batch_size": 32,
+  "lr": 0.001,
+  "decay_rate": 0.96,
+  "decay_steps": 100,
+  "max_epochs": 3,
+  "patience": 3,
+  "alpha_aux": 0.5,
+  "grad_clip": 5.0,
+  "use_text": true,
+  "use_price": true,
+  "d_model": 50,
+  "n_heads": 5,
+  "d_ff": 200,
+  "n_layers": 1,
+  "dropout": 0.1,
+  "hidden": 100,
+  "d_att": 100,
+  "train_embeddings": false,
+  "threads": 4,
+  "eval_batch_size": 256,
+  "text_offset": 1
+ },
+ "n_params": 131308,
+ "history": [
+  {
+   "epoch": 1,
+   "steps": 3798,
+   "lr": 0.00021215898589997434,
+   "train_loss": 0.9378350831572164,
+   "seconds": 701.3,
+   "val_accuracy": 0.52072374125672,
+   "val_mcc": 0.014516721651716693
+  },
+  {
+   "epoch": 2,
+   "steps": 7596,
+   "lr": 4.501143529810551e-05,
+   "train_loss": 0.9076083341732095,
+   "seconds": 398.1,
+   "val_accuracy": 0.5211283889242153,
+   "val_mcc": 0.018978404755011214
+  },
+  {
+   "epoch": 3,
+   "steps": 11394,
+   "lr": 9.54958046674837e-06,
+   "train_loss": 0.885468760121804,
+   "seconds": 530.1,
+   "val_accuracy": 0.5195097982542344,
+   "val_mcc": 0.0165584480277554
+  }
+ ],
+ "best_epoch": 2,
+ "best_val_mcc": 0.018978404755011214,
+ "data_stats": {
+  "vocab_size": 32988,
+  "distinct_tokens": 49844,
+  "token_coverage": 0.975989541428295,
+  "n_messages": 335642,
+  "mean_len": 12.871702587876369,
+  "text_field": "headline",
+  "build_seconds": 11.3
+ },
+ "minutes": 29.5
+}
