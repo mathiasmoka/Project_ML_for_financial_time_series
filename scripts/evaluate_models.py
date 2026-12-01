@@ -34,11 +34,11 @@ results = {}
 for (model, seed), p in preds.groupby(["model", "seed"]):
     results.setdefault(model, []).append(evaluation.evaluate(p, samples, a.split, ohlc, n_boot=a.n_boot))
 # look-ahead diagnostics (SANITY_*) are kept out of the model comparison
-models = {k: v for k, v in results.items() if not k.startswith("SANITY")}
-sanity = {k: v for k, v in results.items() if k.startswith("SANITY")}
+models = {k: v for k, v in results.items() if not k.startswith(("SANITY", "DIAG"))}
+sanity = {k: v for k, v in results.items() if k.startswith(("SANITY", "DIAG"))}
 table = evaluation.write_report(models, rdir, a.split)
 print(table.to_string(index=False))
 if sanity:
     st = evaluation.write_report(sanity, rdir / "sanity", a.split)
-    print("\nLOOK-AHEAD sanity checks (not models):")
+    print("\nDiagnostics (SANITY_* look-ahead, DIAG_* test-logging runs; not models):")
     print(st.to_string(index=False))

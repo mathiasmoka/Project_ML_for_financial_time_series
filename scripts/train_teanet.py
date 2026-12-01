@@ -33,6 +33,8 @@ ap.add_argument("--stocknet-protocol", action="store_true",
                 help="StockNet DataPipe protocol: variable length T (trading days in [td-4, td]), only "
                      "samples with tweets on every day, sign auxiliary labels, message vector at the stock "
                      "symbol, input dropout 0.3")
+ap.add_argument("--log-test", action="store_true",
+                help="DIAGNOSTIC: record test scores at every epoch (never used for selection); run named DIAG_*")
 ap.add_argument("--all-samples", action="store_true",
                 help="with --stocknet-protocol: keep every labelled sample (TEANet's 26,614 targets) instead "
                      "of StockNet DataPipe's 'tweets on every day' filter")
@@ -59,11 +61,13 @@ sn = dict(variable_length=True, require_eligible=not a.all_samples, aux_labels="
           input_dropout=0.3) if a.stocknet_protocol else {}
 if a.stocknet_protocol and not a.name:
     name += "_teanetproto" if a.all_samples else "_snproto"
+if a.log_test and not a.name:
+    name = "DIAG_" + name
 for seed in a.seeds:
     t0 = time.time()
     cfg = TR.TrainConfig(seed=seed, use_text=not a.no_text, use_price=not a.no_price, max_epochs=a.max_epochs,
                          threads=a.threads, text_offset=1 if a.sanity_same_day_text else 0,
-                         decay_steps=a.decay_steps, patience=a.patience, **sn)
+                         decay_steps=a.decay_steps, patience=a.patience, log_test=a.log_test, **sn)
     print(f"== {name} seed {seed} [{ns}]")
     model, info = TR.train(md, samples, cfg)
     pred = TR.predict_samples(model, md, samples, text_offset=cfg.text_offset, variable_length=cfg.variable_length)

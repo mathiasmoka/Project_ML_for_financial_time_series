@@ -54,6 +54,7 @@ class TrainConfig:
     aux_labels: str = "masked"     # "masked" (dead band NaN) or "sign" (StockNet auxiliary labels)
     msg_pool: str = "mean"         # "mean" or "target" (encoder output at the stock-symbol position)
     input_dropout: float = 0.0     # StockNet: 0.3
+    log_test: bool = False         # DIAGNOSTIC: also record test accuracy/MCC each epoch (never used to select)
 
 
 def set_seed(seed: int) -> None:
@@ -91,6 +92,11 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
     s_va, j_va = D.sample_positions(md, va)
     L_tr = tr["T"].to_numpy() if cfg.variable_length else None
     L_va = va["T"].to_numpy() if cfg.variable_length else None
+    if cfg.log_test:
+        te = samples[(samples["split"] == "test") & keep]
+        s_te, j_te = D.sample_positions(md, te)
+        L_te = te["T"].to_numpy() if cfg.variable_length else None
+        y_te = te["label"].to_numpy().astype(int)
     y_va = va["label"].to_numpy().astype(int)
 
     model = TEANet(md.embeddings, d_model=cfg.d_model, n_heads=cfg.n_heads, d_ff=cfg.d_ff, n_layers=cfg.n_layers,
@@ -124,9 +130,13 @@ def train(md: D.ModelData, samples: pd.DataFrame, cfg: TrainConfig, log=print) -
         p_va = predict(model, md, s_va, j_va, cfg.eval_batch_size, cfg.text_offset, L_va)
         rec = {"epoch": epoch, "steps": step, "lr": opt.param_groups[0]["lr"], "train_loss": float(np.mean(losses)),
                "seconds": round(time.time() - t0, 1), **_val_scores(p_va, y_va)}
+        if cfg.log_test:
+            sc = _val_scores(predict(model, md, s_te, j_te, cfg.eval_batch_size, cfg.text_offset, L_te), y_te)
+            rec.update(test_accuracy=sc["val_accuracy"], test_mcc=sc["val_mcc"])
         history.append(rec)
         log(f"  epoch {epoch}: loss {rec['train_loss']:.4f}  val acc {rec['val_accuracy']:.4f}  "
-            f"val MCC {rec['val_mcc']:.4f}  lr {rec['lr']:.2e}  ({rec['seconds']}s)")
+            f"val MCC {rec['val_mcc']:.4f}  lr {rec['lr']:.2e}  ({rec['seconds']}s)"
+            + (f"  [test acc {rec['test_accuracy']:.4f} MCC {rec['test_mcc']:.4f}]" if cfg.log_test else ""))
         score = rec["val_mcc"]
         if score > best:
             best, bad = score, 0

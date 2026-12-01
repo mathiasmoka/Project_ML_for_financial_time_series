@@ -264,3 +264,73 @@ Les résultats sont dans `reports/models/<jeu>_<règle>/comparison_test.md` et d
 Les données de type tweets ne font pas mieux que les dépêches. Le résultat de l'article sur son
 propre jeu ne se reproduit pas avec notre implémentation, ce qui rejoint la reproduction de
 StockNet par les auteurs de SLOT (53,6 % / −0,025).
+
+---
+
+## 9. Reproduction fidèle sur le jeu de l'article : StockNet original
+
+**Consigne (2026-12-01).** Supposer que les résultats de l'article sont vrais, et reproduire sa
+chaîne de traitement sur **son propre jeu de données**. Soigner le jeu de test, et utiliser l'EDA
+pour savoir avant l'entraînement si le résultat est atteignable.
+
+**Données.** La publication originale de StockNet (`github.com/yumoxu/stocknet-dataset`, MIT,
+94 Mo, empreinte SHA-256 vérifiée), et non la copie re-conditionnée par SLOT. Elle contient les
+tweets prétokenisés **avec horodatage** (`created_at`), les prix bruts Yahoo et les prix
+prétraités par StockNet. Module : `src/teanews/external/stocknet_original.py`, appelé avec
+`--dataset stocknet`.
+
+**Construction des échantillons** : portage ligne à ligne de `DataPipe.py` (code officiel de
+StockNet), dont TEANet reprend la stratégie auxiliaire et les plafonds.
+
+| Élément | StockNet `DataPipe` / TEANet | Avant (§8) |
+|---|---|---|
+| Fenêtre | séances de [td−4, td] en jours calendaires, donc **T = 2 à 5** (le plus souvent 3) | 5 séances fixes |
+| Tweets | fichiers datés td−5 … td−1 ; un fichier daté d sert à la première séance > d | idem |
+| Prix d'une position | ceux de la séance précédente | idem |
+| Étiquettes auxiliaires | **signe** du mouvement | seuils, bande morte masquée |
+| Messages par jour | les **30 premiers** (fichiers les plus anciens d'abord) | les 30 plus récents |
+| Vecteur d'un message | sortie de l'encodeur **à la position du symbole** de l'action (`ss_index`) | moyenne |
+| Plongements | **GloVe Twitter 27B-50d** (choix de StockNet), couverture 92,2 % | GloVe 6B |
+| Dropout en entrée | 0,3 (StockNet) | 0 |
+| Époques | **15** (StockNet `n_epochs`), meilleure époque en validation | 8 |
+| Filtre « tweets chaque jour » | option : le code de StockNet l'applique, mais TEANet ne l'applique pas (voir ci-dessous) | – |
+
+**Le jeu d'échantillons est exactement celui de l'article :**
+- **20 339 / 2 555 / 3 720 échantillons étiquetés**, soit les nombres publiés par StockNet ;
+- **26 614 cibles au total**, soit le nombre de TEANet ;
+- des classes à **50,22 % / 49,78 %**, soit la répartition de TEANet.
+
+TEANet utilise donc *tous* les échantillons étiquetés, sans le filtre « tweets chaque jour » du code
+de StockNet. Ce filtre ne garderait que 5 321 / 706 / 1 074 échantillons.
+
+**Caractéristiques de prix** (`--tweet-rule` porte ici le jeu de caractéristiques) :
+- `paper` : l'éq. (10-11) calculée de façon cohérente ;
+- `stocknet` : les colonnes du fichier prétraité que lit `DataPipe`, `[haut, bas, Δclôture en $]`,
+  où haut et bas mélangent prix bruts et prix ajustés. Elles ne corrèlent qu'à 0,08–0,28 avec
+  l'éq. (11).
+
+**Configurations entraînées** (3 graines chacune) :
+- (a) protocole TEANet : `--dataset stocknet --tweet-rule paper --stocknet-protocol --all-samples` ;
+- (b) la même chose avec les prix prétraités de StockNet (`--tweet-rule stocknet`) ;
+- (c) le protocole du code de StockNet, avec le filtre « tweets chaque jour »
+  (`--stocknet-protocol` sans `--all-samples`).
+
+### 9.1 Ce que dit l'EDA avant l'entraînement (`reports/stocknet/eda.md`)
+
+- **Horodatage.** 9,6 % des tweets d'un fichier daté d sont postés après la clôture de New York
+  du jour d : c'est l'anticipation légère de la convention de StockNet. Aucun tweet n'est postérieur
+  à la date de son fichier.
+- **Régime du test.** La validation (août–septembre 2015) baisse de 8,6 %, avec 44,6 % de hausses.
+  Le test (4ᵉ trimestre 2015) monte : en octobre 2015, 67 % des échantillons éligibles sont des
+  hausses. Sur le sous-ensemble éligible du test, « toujours hausse » donne **57,6 %**, soit à peu
+  près les 58,2 % publiés par StockNet. Sur les 3 720 échantillons, la classe majoritaire donne
+  51,3 %.
+- **Prévisibilité avec des modèles transparents** (échantillons éligibles, test) :
+  - logistique sur les prix : 51,7 % / MCC 0,012 ;
+  - TF-IDF sur les tweets de la veille : 46,6 % / −0,049 ;
+  - TF-IDF + prix : 49,0 % / 0,003 ;
+  - *même avec les tweets du jour même (anticipation) : 52,6 % / 0,023, AUC 0,51.*
+- **Conclusion de l'EDA.** Aucun signal linéaire ne relie les tweets au mouvement, ni le lendemain
+  ni le jour même. Pour atteindre 65 % (MCC 0,36), un réseau devrait extraire bien plus
+  d'information qu'un sac de mots, sur 20 000 échantillons d'entraînement. Les données n'en
+  montrent pas la trace.
