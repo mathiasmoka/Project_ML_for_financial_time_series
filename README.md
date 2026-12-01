@@ -85,6 +85,7 @@ src/teanews/               Python package (importable on the platform from ~/maq
   eda/stats.py             aggregate-only EDA computations
   eda/report.py            self-contained interactive HTML report (Plotly)
   eda/notes.py             narrative text of the report
+  eda/models_report.py     HTML report on the models, built from the aggregates in reports/models/
   splits.py                sample index (stock, target day) and chronological train/validation/test split
   evaluation.py            common evaluation: accuracy, MCC (+ bootstrap CI), breakdowns, trading simulation
   baselines.py             reference models: majority class, logistic regression on lagged prices
@@ -98,12 +99,14 @@ src/teanews/               Python package (importable on the platform from ~/maq
 scripts/
   build_data.py            build or refresh every cached table (on the platform)
   run_eda.py               compute the aggregates and render reports/eda_report.html and eda_stats.json
+  run_models_report.py     render reports/models_report.html (no data access needed)
   make_splits.py           sample index, split and model data (tokens, vocabulary)
   run_baselines.py         predictions of the reference models
   train_teanet.py          train TEANet (--seeds, --no-text, --no-price) and store its predictions
   evaluate_models.py       compare every stored model on the validation or test split
 reports/
   eda_report.html          exploratory data analysis (aggregates only)
+  models_report.html       model results on every dataset: overview, training, diagnostics, StockNet reproduction
   eda_stats.json           the aggregates behind the report
   models/                  split summary, training curves, comparison tables (aggregates only)
 models/                    trained weights (platform only, gitignored)
