@@ -1,0 +1,155 @@
+# MODELE.md : choix d'implémentation de TEANet
+
+Ce document consigne **comment** le modèle de Zhang et al. (2022), *Transformer-based attention
+network for stock movement prediction* (TEANet), est implémenté dans ce dépôt. Il distingue trois
+cas, chacun marqué dans les tableaux :
+- 📄 **Article** : ce que l'article fixe ;
+- ❓ **Non précisé** : ce que l'article laisse ouvert, et ce que nous avons choisi ;
+- 🔁 **Adaptation** : là où nos données nous obligent à nous écarter du protocole.
+
+Le code se trouve dans `src/teanews/` : `splits.py`, `evaluation.py`, `baselines.py` et
+`teanet/{vocab,data,model,train}.py`.
+
+Cette étape réplique **le modèle de l'article**. L'extension demandée par le cours (changer un
+choix de modélisation) viendra plus tard ; les candidats sont listés dans `RESEARCH_PROCESS.md` §7.
+
+---
+
+## 1. Échantillons et découpage train / validation / test
+
+| | Choix | Source |
+|---|---|---|
+| Échantillon | Un couple (action, jour cible *td*). Entrées : les 5 slots *td−5 … td−1*. Cible : le mouvement du jour *td* (clôture *td−1* → clôture *td*). | 📄 fenêtre de 5 jours ; 🔁 5 **séances**, pas 5 jours calendaires (voir §1.1) |
+| Étiquette | 1 si rendement > +0,55 %, 0 si ≤ −0,50 %, sinon l'échantillon est écarté de l'entraînement et des métriques de classification. | 📄 §5.4 |
+| Validité | Les 5 jours de la fenêtre doivent avoir des prix. Le jour cible doit avoir un rendement. Aucune séance de la fenêtre ne doit tomber dans le trou du fil (octobre 2026, `gap_in_lag`). | ❓ |
+| Échantillons sans texte | **Conservés** (13 % des échantillons étiquetés) : le jour concerné reçoit un vecteur texte nul. Les métriques sont aussi données séparément avec et sans texte. | ❓ L'article dit seulement que la qualité baisse sans texte la veille. |
+| Découpage | **Chronologique** : train du 2016-01-01 au 2022-12-31, validation sur 2023, test du 2024-01-01 au 2026-11-13. | 📄 découpage temporel ; 🔁 nos dates |
+| Embargo | Aucun. La cible est à un jour, et les fenêtres des premiers échantillons de validation ou de test contiennent de l'information passée, pas des étiquettes futures. | ❓ |
+
+### 1.1 Jours calendaires et séances
+
+L'article regroupe les tweets par jour calendaire, sur 5 jours calendaires (soit 3 à 5 séances).
+Nous utilisons 5 **séances** et la règle du *slot* : un article appartient à la première séance dont
+la clôture est strictement postérieure à sa publication (voir `align.py`).
+
+Cette règle supprime une fuite d'information. 64 % des articles MT Newswires paraissent hors
+séance ; 24 % paraissent après la clôture du jour même dont on prédit le mouvement.
+
+### 1.2 Deux populations
+
+`splits.sample_index` renvoie **tous** les échantillons valides, avec un indicateur `labelled` :
+- **classification** (exactitude, MCC) : uniquement les échantillons étiquetés, comme dans l'article ;
+- **simulation de trading** : tous les échantillons. Savoir à l'avance qu'un mouvement sortira de la
+  bande ±0,5 % reviendrait à regarder le futur.
+
+---
+
+## 2. Mesure de performance (`evaluation.py`)
+
+Tous les modèles passent par le **même** protocole : une table `[ticker, date, p_up]` évaluée sur
+les mêmes échantillons.
+
+| Mesure | Population | Rôle |
+|---|---|---|
+| **Exactitude** et **MCC** | Échantillons étiquetés | 📄 Métriques de l'article ; la MCC est la principale (insensible au déséquilibre de classes). |
+| IC à 95 % de l'exactitude et de la MCC | Idem | ❓ Bootstrap **par date** (1 000 tirages) : les actions d'un même jour sont corrélées, donc les échantillons ne sont pas indépendants. |
+| Exactitude équilibrée, AUC, log-loss, part prédite « hausse » | Idem | ❓ Diagnostic : un modèle qui prédit toujours « hausse » a une exactitude de 51,6 % et une MCC nulle. |
+| Ventilations par année et par présence de texte | Idem | ❓ Stabilité dans le temps, apport du texte. |
+| Exactitude directionnelle sur **tous** les jours | Tous les échantillons | ❓ Signe du rendement, sans le filtre ±0,5 %. |
+| **Simulation de trading** | Tous les échantillons | 📄 §5.6, règle de Ding et al. (2020). Prédiction « hausse » : achat à l'ouverture, revente à +2 % si le plus haut l'atteint, sinon à la clôture. Prédiction « baisse » : vente à découvert à l'ouverture, rachat à −1 % si le plus bas l'atteint, sinon à la clôture. Pondération égale entre actions, sans frais. Sorties : rendement et volatilité annualisés, Sharpe, rendement cumulé, drawdown maximal, taux de réussite. |
+| Référence de trading « toujours acheteur » | Tous les échantillons | ❓ La même règle avec une prédiction toujours « hausse ». |
+
+Limites de la simulation, à rappeler dans le rapport :
+- **Ordre intrajournalier** : avec des barres quotidiennes, on ignore si le plus haut précède le
+  plus bas. La prise de profit est supposée exécutée dès que la fourchette du jour l'atteint, ce
+  qui est **optimiste**.
+- **Coûts** : aucun frais ni coût d'emprunt de titres.
+- **Rendements** : prix ajustés des splits, sans dividendes.
+
+**Plusieurs graines.** Chaque modèle neuronal est entraîné avec 3 graines. On rapporte la moyenne
+et l'écart-type ; l'article ne donne qu'un chiffre par modèle.
+
+**Références.**
+- `majority` : probabilité constante, égale à la part de hausses du train. MCC = 0, c'est le
+  plancher.
+- `logistic_price` : régression logistique sur les 15 variables de prix de la fenêtre. Elle joue
+  le rôle de l'ARIMA de l'article, qui n'utilise que les prix.
+
+Les ablations de l'article sont prévues par des options de `scripts/train_teanet.py` :
+- `--no-text` : TEANet (W/O text) ;
+- `--no-price` : TEANet (W/O price).
+
+---
+
+## 3. Architecture (`teanet/model.py`)
+
+| Bloc | Implémentation | Source |
+|---|---|---|
+| Texte d'un message | **Titre** du communiqué MT Newswires. Option `headline_lead` : titre + 600 premiers caractères du corps. | 🔁 tweets → titres de dépêches (médiane de 12 mots) |
+| Tokenisation | Minuscules ; mots, nombres et `$ % &`. Le ticker de l'action cible est remplacé par le jeton `<tgt>` (un ticker d'une lettre seulement dans les formes `(F)` ou `:F`). | 📄 « la position du symbole est marquée » ; ❓ procédé exact |
+| Plafonds | 40 mots par message et 30 messages par jour : les plus récents avant la clôture. | 📄 (40, 30). Ces plafonds ne jouent presque jamais ici : 0,1 % des jours ont plus de 30 messages. |
+| Plongements | **GloVe 6B en 50 dimensions, gelés.** `<unk>` et `<tgt>` sont appris. Source : miroir Hugging Face `stanfordnlp/glove`, car nlp.stanford.edu est inaccessible depuis la plateforme. | 📄 GloVe-50 ; ❓ gelé ou non (option `train_embeddings`) |
+| Encodeur Transformer | 1 couche, d_model = 50, **5 têtes**, d_k = d_v = 10, FFN 50→200→50 (ReLU), résidus + LayerNorm (post-norm), dropout 0,1. **Pas d'encodage positionnel.** | 📄 h = 5, d_k = d_v = 10, d_model = 50, pas d'encodage positionnel ; ❓ nombre de couches, taille du FFN, dropout |
+| Vecteur d'un message | **Moyenne masquée** des sorties de l'encodeur sur les mots. | ❓ L'article ne dit pas comment on passe des mots au message. |
+| Attention sur les messages (éq. 8-9) | `u = softmax(w_uᵀ tanh(W_m M))`, `c = M uᵀ`, masquée sur les jours sans message : c = 0. | 📄. Les dimensions de w_u et W_m sont interverties dans l'article ; nous prenons la forme additive standard. |
+| Prix (éq. 10-11) | `p_a = [close, high, low]_t / close_{t-1} − 1`, ajustés des splits. | 📄 ; 🔁 sans dividendes |
+| Fusion (éq. 12) | `x_t = [c_t, p_a,t]`, de dimension 53. | 📄 |
+| LSTM (éq. 13-18) | 1 couche, état caché de 100. | ❓ taille (celle de StockNet) |
+| Représentation du jour (éq. 19) | `d_t = tanh(W_d [x_t, h_t] + b_d)`, de dimension 100. | 📄 ; ❓ dimension |
+| Attention temporelle (éq. 20-22) | Score d'information `v'_i = w_iᵀ tanh(W_{d,i} D)`. Score de dépendance `v'_m = d_Tᵀ tanh(W_{d,m} D)`. Puis `v = softmax(v'_i ⊙ v'_m)` sur les T−1 jours auxiliaires. | 📄 |
+| Sorties (éq. 23-24) | Jours auxiliaires : `z_t = softmax(W_y d_t + b_y)`, pour t < T. Jour cible : `z_T = softmax(W_T [Z vᵀ, d_T] + b_T)`. | 📄 |
+
+**Alignement de la séquence.** T = 5 positions. La position t prédit le mouvement de la séance
+*td − T + t* à partir de l'information de la séance précédente (slot de news et prix). La position
+T est la cible. Les positions 1 à 4 sont les « jours auxiliaires » de l'article, dont les mouvements
+sont déjà connus au moment de la prédiction.
+
+---
+
+## 4. Fonction de perte et entraînement (`teanet/train.py`)
+
+| | Choix | Source |
+|---|---|---|
+| Perte | `CE(z_T, y_T) + α · Σ_{t<T} v_t · CE(z_t, y_t)`, avec **α = 0,5**. Les jours auxiliaires sans étiquette (bande morte) sont masqués. | ❓ L'article ne donne pas la perte. Il cite la stratégie auxiliaire « objective-level » de StockNet (Xu & Cohen, 2018), dont c'est la forme discriminante ; α = 0,5 est la valeur de StockNet. |
+| Lot | 32 échantillons mélangés (toutes actions confondues). | 📄 |
+| Optimiseur | Adam, taux initial 1e-3, décroissance exponentielle 0,96 tous les 100 pas (continue, comme `tf.train.exponential_decay`). | 📄 |
+| Durée | 8 époques au plus. On garde les poids de la **meilleure MCC de validation** ; arrêt après 3 époques sans gain. | ❓ L'article ne donne ni le nombre d'époques ni le critère d'arrêt. |
+| Écrêtage du gradient | Norme 5. | ❓ Précaution de stabilité pour le LSTM, absente de l'article. |
+| Seuil de décision | p_up > 0,5. | ❓ |
+| Matériel | CPU de la plateforme MaQI (torch 2.14 CPU), 8 fils. | 🔁 L'article utilisait TensorFlow 1.14. |
+
+Note sur le taux d'apprentissage. Notre jeu d'entraînement compte environ 120 000 échantillons
+(3 800 pas par époque), contre 26 600 cibles en tout pour le jeu 1 de l'article. Le taux est donc
+divisé par environ 5 à chaque époque, et l'apprentissage se fait surtout sur les 2 ou 3 premières
+époques. Nous gardons le réglage de l'article ; c'est un levier possible pour l'extension.
+
+---
+
+## 5. Reproductibilité et sorties
+
+- Graines : Python, NumPy et torch sont fixés par `--seeds`. L'ordre des lots dépend de la graine.
+- Poids : `models/<nom>__seed<k>.pt`, sur la plateforme (non versionnés, copiés au besoin).
+- Courbes d'entraînement et configuration : `reports/models/<nom>__seed<k>_training.json`.
+- Prédictions : `~/.cache/teanet/predictions/` sur la plateforme.
+- Comparaison : `reports/models/comparison_<split>.md` et `metrics_<split>.json`.
+
+Commandes, sur la plateforme, dans `~/maqi-teanet` :
+```bash
+python scripts/make_splits.py            # échantillons, découpage, vocabulaire GloVe
+python scripts/run_baselines.py          # références
+python scripts/train_teanet.py --seeds 0 1 2
+python scripts/evaluate_models.py        # tableau comparatif (test)
+python scripts/evaluate_models.py --split validation
+```
+
+## 6. Écarts assumés, à discuter dans le rapport
+
+1. **Texte** : des dépêches professionnelles et non des tweets d'investisseurs, donc un registre
+   factuel plutôt que des opinions. C'est le changement de jeu de données exigé par le cours.
+2. **Fenêtre** : 5 séances, alignées sur les clôtures, au lieu de 5 jours calendaires (§1.1).
+3. **Prix** : ajustés des splits, sans dividendes.
+4. **Univers** : 100 actions et ADR américains, 2016–2026, environ 7 fois plus d'échantillons que
+   le jeu 1 de l'article.
+5. Les **points non précisés** de l'article (perte, époques, pooling, tailles cachées) sont fixés
+   par les conventions de StockNet, le modèle dont TEANet dérive. Ils sont regroupés dans
+   `TrainConfig` pour pouvoir les faire varier.

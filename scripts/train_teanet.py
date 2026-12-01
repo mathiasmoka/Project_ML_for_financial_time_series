@@ -1,0 +1,42 @@
+"""Train TEANet (paper configuration) and store its validation/test predictions.
+
+    python scripts/train_teanet.py --seeds 0 1 2            # full model
+    python scripts/train_teanet.py --seeds 0 --no-text       # paper's ablation "W/O text"
+    python scripts/train_teanet.py --seeds 0 --no-price      # paper's ablation "W/O price"
+
+Weights -> models/<name>__seed<k>.pt (platform, gitignored); training curves ->
+reports/models/<name>__seed<k>_training.json; predictions -> ~/.cache/teanet/predictions/.
+"""
+import argparse
+import sys
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from teanews import evaluation, experiment  # noqa: E402
+from teanews.teanet import train as TR  # noqa: E402
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--seeds", type=int, nargs="+", default=[0])
+ap.add_argument("--no-text", action="store_true")
+ap.add_argument("--no-price", action="store_true")
+ap.add_argument("--max-epochs", type=int, default=8)
+ap.add_argument("--threads", type=int, default=8)
+ap.add_argument("--text-field", default="headline", choices=["headline", "headline_lead"])
+ap.add_argument("--name", default=None)
+a = ap.parse_args()
+
+name = a.name or "teanet" + ("_wo_text" if a.no_text else "") + ("_wo_price" if a.no_price else "")
+samples = experiment.load_samples()
+md = experiment.load_model_data(a.text_field)
+for seed in a.seeds:
+    t0 = time.time()
+    cfg = TR.TrainConfig(seed=seed, use_text=not a.no_text, use_price=not a.no_price, max_epochs=a.max_epochs,
+                         threads=a.threads)
+    print(f"== {name} seed {seed}")
+    model, info = TR.train(md, samples, cfg)
+    pred = TR.predict_samples(model, md, samples)
+    evaluation.save_predictions(pred, name, seed)
+    info["minutes"] = round((time.time() - t0) / 60, 1)
+    TR.save_run(model, info, f"{name}__seed{seed}", experiment.REPORT_DIR)
+    print(f"   done in {info['minutes']} min, best epoch {info['best_epoch']}, best val MCC {info['best_val_mcc']:.4f}")
